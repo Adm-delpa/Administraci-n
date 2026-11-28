@@ -106,6 +106,13 @@ details.res{background:#fff;border:1px solid #DDDBD6;border-radius:12px;margin-t
 details.res summary{padding:.8rem 1rem;cursor:pointer;font-size:13px;font-weight:600;color:#6B6876}
 details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0 0 12px 12px}
 
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:90;align-items:center;justify-content:center;padding:1rem}
+.modal-bg.on{display:flex}
+.modal{background:#fff;border-radius:14px;padding:1.4rem;max-width:430px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:.6rem}
+.modal-tit{font-size:16px;font-weight:700}
+.modal-txt{font-size:14px;color:#3F3D46;line-height:1.5;margin-bottom:.3rem}
+.modal-op{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;white-space:normal;padding:10px 14px}
+.modal-op span{font-size:12px;font-weight:500;opacity:.9}
 .toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#18181A;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:600;z-index:100;display:none}
 
 @media (max-width:640px){
@@ -167,6 +174,16 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
     <button class="btn btn-pri" id="btn-conciliar" onclick="accion('conciliar')">Conciliar</button>
     <button class="btn btn-ok" id="btn-ok" onclick="accion('ok')">Está ok</button>
     <button class="btn" onclick="limpiarSel()">Cancelar</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-cierre">
+  <div class="modal">
+    <div class="modal-tit">La conciliación no da cero</div>
+    <div class="modal-txt">Queda una diferencia de <b id="mc-monto"></b> (<span id="mc-sentido"></span>).<br>¿Falta conciliar algo más?</div>
+    <button class="btn btn-ok modal-op" data-r="cerrar"><b>No, ya no falta nada</b><span>Se cierra y la diferencia queda anotada en esta conciliación.</span></button>
+    <button class="btn btn-pri modal-op" data-r="pendiente"><b>Sí, todavía falta una parte</b><span>La diferencia queda en pendientes para conciliarla después.</span></button>
+    <button class="btn-link" data-r="" style="margin-top:.4rem">Volver</button>
   </div>
 </div>
 
@@ -382,8 +399,10 @@ function renderDetalle(rep) {
   e.grupos.forEach(function (g) {
     res.push({ fecha: g.g.fecha, html: '<td>' + fFecha(g.g.fecha.slice(0, 10)) + '</td><td><span class="tipo t-ANTICIPO">CONCILIADO</span>'
       + '<div class="grupo-det">' + g.cs.map(function (c) { return esc(c.tipo) + ' ' + fFecha(c.fecha) + ' ' + fmt(monto(c)); }).join(' · ')
-      + (g.g.nota ? '<br><i>' + esc(g.g.nota) + '</i>' : '') + (g.g.diferenciaOk ? '<br>Diferencia marcada ok' + (g.g.notaOk ? ': <i>' + esc(g.g.notaOk) + '</i>' : '') : '') + '</div></td>'
-      + '<td class="num">' + (Math.abs(g.dif) < 0.01 ? '<span class="pill pill-verde">da cero</span>' : 'dif. ' + fmt(g.dif)) + '</td>'
+      + (g.g.nota ? '<br><i>' + esc(g.g.nota) + '</i>' : '') + (g.g.notaOk ? '<br><i>' + esc(g.g.notaOk) + '</i>' : '') + '</div></td>'
+      + '<td class="num">' + (Math.abs(g.dif) < 0.01 ? '<span class="pill pill-verde">da cero</span>'
+        : '<span class="pill ' + (g.g.diferenciaOk ? 'pill-verde' : 'pill-nar') + '">' + (g.g.diferenciaOk ? 'cerrado' : 'dif. pendiente') + '</span>'
+          + '<div style="margin-top:3px">' + fmt(g.dif) + '</div><div class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</div>') + '</td>'
       + '<td class="muted">' + esc(g.g.usuario || '') + '</td>'
       + '<td>' + (PUEDE ? (g.g.diferenciaOk ? '<button class="btn-link" onclick="deshacer(\'g:' + g.g.id + '\',true)">Reabrir diferencia</button>' : '')
         + '<button class="btn-link" onclick="deshacer(\'g:' + g.g.id + '\')">Deshacer</button>' : '') + '</td>' });
@@ -444,15 +463,40 @@ async function accion(tipo) {
   if (GUARDANDO) return;
   var nota = document.getElementById('barra-nota').value.trim();
   var suma = r2(ks.reduce(function (s, k) { return s + montoSel(k); }, 0));
+  var cerrar = false;
+  if (tipo === 'conciliar' && Math.abs(suma) >= 0.01) {
+    var resp = await preguntarCierre(suma);
+    if (!resp) return;
+    cerrar = resp === 'cerrar';
+  }
   setGuardando(true);
   try {
-    await enviar({ accion: tipo, keys: ks, nota: nota });
+    await enviar({ accion: tipo, keys: ks, nota: nota, cerrar: cerrar });
     SEL = {}; document.getElementById('barra-nota').value = '';
-    toast(tipo === 'ok' ? 'Marcado como ok' : (Math.abs(suma) < 0.01 ? 'Conciliado, da cero' : 'Conciliado. Queda una diferencia de ' + fmt(suma)));
+    toast(tipo === 'ok' ? 'Marcado como ok'
+      : Math.abs(suma) < 0.01 ? 'Conciliado, da cero'
+      : cerrar ? 'Conciliado y cerrado con diferencia de ' + fmt(suma)
+      : 'Conciliado. Queda pendiente una diferencia de ' + fmt(suma));
     render();
     cargar(); // trae lo último del servidor (por si hay otra pestaña o usuario)
   } catch (e) { alert('No se pudo guardar.\n\n' + e.message); }
   setGuardando(false);
+}
+
+// Pregunta si con esta conciliación ya no falta nada (cierra) o queda una parte pendiente
+function preguntarCierre(suma) {
+  return new Promise(function (resolve) {
+    var m = document.getElementById('modal-cierre');
+    document.getElementById('mc-monto').textContent = fmt(suma);
+    document.getElementById('mc-sentido').textContent = suma > 0 ? 'le falta pagar' : 'pagó de más';
+    m.classList.add('on');
+    m.onclick = function (ev) {
+      var b = ev.target.closest('[data-r]');
+      if (!b && ev.target !== m) return;
+      m.classList.remove('on'); m.onclick = null;
+      resolve(b ? b.getAttribute('data-r') || null : null);
+    };
+  });
 }
 
 var GUARDANDO = false;
