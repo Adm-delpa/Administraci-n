@@ -2374,6 +2374,15 @@ app.post('/api/repartidores/conciliacion', async (req, res) => {
       // cerrar: "ya no falta nada", la diferencia queda registrada en el grupo y no como pendiente
       if (req.body.cerrar) Object.assign(conc.grupos[id], { diferenciaOk: true, notaOk: '', usuarioOk: quien, fechaOk: ahora });
       for (const k of todas) conc.items[k] = { estado: 'grupo', grupo: id, usuario: quien, fecha: ahora };
+    } else if (accion === 'nota') {
+      // Nota libre sobre un comprobante (o sobre un grupo 'g:<id>'); texto vacío la borra
+      conc.notas = conc.notas || {};
+      const texto = String(nota || '').trim().slice(0, 500);
+      for (const k of cKeys) {
+        if (texto) conc.notas[k] = { texto, usuario: quien, fecha: ahora };
+        else delete conc.notas[k];
+      }
+      for (const g of gIds) if (conc.grupos[g]) conc.grupos[g].nota = texto;
     } else if (accion === 'deshacer') {
       for (const k of cKeys) delete conc.items[k];
       for (const g of gIds) {

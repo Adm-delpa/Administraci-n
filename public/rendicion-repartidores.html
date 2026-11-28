@@ -91,6 +91,9 @@ tbody tr.sel:hover td{background:#FFEBD6}
 .t-DEVPRES{background:#EDE9FE;color:#5B21B6}
 .t-DIF{background:#FFEDD5;color:#C2410C}
 .t-OTRO{background:#F2F1EE;color:#6B6876}
+.btn-nota{background:none;border:1px dashed #C9C7C2;border-radius:5px;font-family:inherit;font-size:11px;font-weight:600;color:#6B6876;padding:1px 7px;margin-left:8px;cursor:pointer;white-space:nowrap}
+.btn-nota:hover{border-color:#E8730C;color:#C2410C;border-style:solid}
+.nota-txt{font-size:12px;color:#4B4853;margin-top:4px;padding-left:8px;border-left:2px solid #F5B27A;white-space:normal;line-height:1.4}
 .nuevo{font-size:10px;font-weight:700;color:#E8730C;margin-left:6px}
 .vacio{text-align:center;padding:2.5rem 1rem;color:#9896A0;font-size:13px}
 .grupo-det{font-size:12px;color:#6B6876;margin-top:3px;line-height:1.5}
@@ -139,6 +142,8 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
 .rs-neto td.num{font-weight:700;border-top:1px solid #8A8792}
 .rs-etq{font-size:10px;font-weight:700;letter-spacing:.02em;color:#6B6876;padding-left:8px!important;overflow:visible!important;text-overflow:clip!important}
 .rs-sep td{height:10px;border:none}
+.rs-con-nota td{border-bottom:none}
+.rs-nota td{white-space:normal!important;overflow:visible!important;font-size:11px;font-style:italic;color:#4B4853;padding:0 4px 5px 14px!important}
 .rs-total td{border-bottom:none;font-weight:700;padding-top:7px;overflow:visible;text-overflow:clip}
 .rs-total td.num{border-top:1.5px solid #18181A}
 .rs-total-lbl{text-align:right;padding-right:10px!important;font-size:11px!important;letter-spacing:.06em}
@@ -422,7 +427,8 @@ function renderDetalle(rep) {
         var c = p.c;
         h += '<tr' + attrs + '>' + (PUEDE ? '<td><input type="checkbox"' + (sel ? ' checked' : '') + ' onclick="event.stopPropagation();toggle(\'' + c.key.replace(/'/g, "\\'") + '\')"></td>' : '')
           + '<td>' + fFecha(c.fecha) + (esNuevo(c) ? '<span class="nuevo">NUEVO</span>' : '') + '</td>'
-          + '<td><span class="tipo ' + claseTipo(c.tipo) + '">' + esc(c.tipo) + '</span></td>'
+          + '<td><span class="tipo ' + claseTipo(c.tipo) + '">' + esc(c.tipo) + '</span>' + btnNota(c.key)
+          + (notaDe(c.key) ? '<div class="nota-txt">' + esc(notaDe(c.key)) + '</div>' : '') + '</td>'
           + '<td class="col-num muted">' + esc(c.numero) + '</td>'
           + '<td class="num' + (c.saldo < 0 ? ' neg' : '') + '">' + fmt(c.saldo)
           + (Math.abs(c.saldo - c.importe) >= 0.01 ? '<div class="muted">de ' + fmt(c.importe) + '</div>' : '') + '</td>'
@@ -431,9 +437,9 @@ function renderDetalle(rep) {
         var g = p.grupo;
         h += '<tr' + attrs + '>' + (PUEDE ? '<td><input type="checkbox"' + (sel ? ' checked' : '') + ' onclick="event.stopPropagation();toggle(\'' + p.key + '\')"></td>' : '')
           + '<td>' + fFecha(g.fecha) + '</td>'
-          + '<td colspan="2"><span class="tipo t-DIF">DIFERENCIA</span> <span class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</span>'
-          + '<div class="grupo-det">' + g.cs.map(function (c) { return esc(c.tipo) + ' ' + fFecha(c.fecha) + ' ' + fmt(monto(c)); }).join(' · ')
-          + (g.g.nota ? '<br><i>' + esc(g.g.nota) + '</i>' : '') + '</div></td>'
+          + '<td colspan="2"><span class="tipo t-DIF">DIFERENCIA</span> <span class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</span>' + btnNota(p.key)
+          + '<div class="grupo-det">' + g.cs.map(detComp).join(' · ') + '</div>'
+          + (g.g.nota ? '<div class="nota-txt">' + esc(g.g.nota) + '</div>' : '') + '</td>'
           + '<td class="num' + (g.dif < 0 ? ' neg' : '') + '">' + fmt(g.dif) + '</td>'
           + '<td class="num col-dias muted">' + dias(g.fecha) + '</td></tr>';
       }
@@ -446,8 +452,9 @@ function renderDetalle(rep) {
   var res = [];
   e.grupos.forEach(function (g) {
     res.push({ fecha: g.g.fecha, html: '<td>' + fFecha(g.g.fecha.slice(0, 10)) + '</td><td><span class="tipo t-ANTICIPO">CONCILIADO</span>'
-      + '<div class="grupo-det">' + g.cs.map(function (c) { return esc(c.tipo) + ' ' + fFecha(c.fecha) + ' ' + fmt(monto(c)); }).join(' · ')
-      + (g.g.nota ? '<br><i>' + esc(g.g.nota) + '</i>' : '') + (g.g.notaOk ? '<br><i>' + esc(g.g.notaOk) + '</i>' : '') + '</div></td>'
+      + btnNota('g:' + g.g.id)
+      + '<div class="grupo-det">' + g.cs.map(detComp).join(' · ') + '</div>'
+      + (g.g.nota ? '<div class="nota-txt">' + esc(g.g.nota) + '</div>' : '') + (g.g.notaOk ? '<div class="nota-txt">' + esc(g.g.notaOk) + '</div>' : '') + '</td>'
       + '<td class="num">' + (Math.abs(g.dif) < 0.01 ? '<span class="pill pill-verde">da cero</span>'
         : '<span class="pill ' + (g.g.diferenciaOk ? 'pill-verde' : 'pill-nar') + '">' + (g.g.diferenciaOk ? 'cerrado' : 'dif. pendiente') + '</span>'
           + '<div style="margin-top:3px">' + fmt(g.dif) + '</div><div class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</div>') + '</td>'
@@ -457,8 +464,9 @@ function renderDetalle(rep) {
   });
   e.resueltosOk.forEach(function (c) {
     var it = D.conciliacion.items[c.key];
-    res.push({ fecha: it.fecha, html: '<td>' + fFecha(it.fecha.slice(0, 10)) + '</td><td><span class="tipo t-SOBRANTE">OK</span> ' + esc(c.tipo) + ' ' + fFecha(c.fecha)
-      + (it.nota ? '<div class="grupo-det"><i>' + esc(it.nota) + '</i></div>' : '') + '</td>'
+    res.push({ fecha: it.fecha, html: '<td>' + fFecha(it.fecha.slice(0, 10)) + '</td><td><span class="tipo t-SOBRANTE">OK</span> ' + esc(c.tipo) + ' ' + fFecha(c.fecha) + btnNota(c.key)
+      + (notaDe(c.key) ? '<div class="nota-txt">' + esc(notaDe(c.key)) + '</div>' : '')
+      + (it.nota ? '<div class="nota-txt">' + esc(it.nota) + '</div>' : '') + '</td>'
       + '<td class="num">' + fmt(monto(c)) + '</td><td class="muted">' + esc(it.usuario || '') + '</td>'
       + '<td>' + (PUEDE ? '<button class="btn-link" onclick="deshacer(\'' + c.key.replace(/'/g, "\\'") + '\')">Deshacer</button>' : '') + '</td>' });
   });
@@ -473,6 +481,22 @@ function renderDetalle(rep) {
     + '</details>';
 
   document.getElementById('vista').innerHTML = h;
+}
+
+// ── Notas por comprobante (p. ej. de qué cliente es un faltante) ──
+function notaDe(k) { var n = (D.conciliacion.notas || {})[k]; return n ? n.texto : ''; }
+function detComp(c) { return esc(c.tipo) + ' ' + fFecha(c.fecha) + ' ' + fmt(monto(c)) + (notaDe(c.key) ? ' <i>(' + esc(notaDe(c.key)) + ')</i>' : ''); }
+function btnNota(k) {
+  if (!PUEDE) return '';
+  var tiene = k.indexOf('g:') === 0 ? !!((D.conciliacion.grupos[k.slice(2)] || {}).nota) : !!notaDe(k);
+  return '<button class="btn-nota" title="' + (tiene ? 'Editar nota' : 'Agregar nota') + '" onclick="event.stopPropagation();editarNota(\'' + k.replace(/'/g, "\\'") + '\')">' + (tiene ? '✎ nota' : '+ nota') + '</button>';
+}
+async function editarNota(k) {
+  var actual = k.indexOf('g:') === 0 ? ((D.conciliacion.grupos[k.slice(2)] || {}).nota || '') : notaDe(k);
+  var t = prompt('Nota (por ejemplo, de qué cliente es). Dejala vacía para borrarla:', actual);
+  if (t === null || t.trim() === actual.trim()) return;
+  try { await enviar({ accion: 'nota', keys: [k], nota: t }); toast(t.trim() ? 'Nota guardada' : 'Nota borrada'); render(); }
+  catch (e) { alert('No se pudo guardar la nota.\n\n' + e.message); }
 }
 
 // ── Resumen: composición del saldo en Chess, como la planilla de la usuaria ──
@@ -520,8 +544,12 @@ function armarResumen(cod) {
 // La hoja del resumen es lo que se le entrega al repartidor: sin estados internos ni controles.
 function fmtRs(n) { n = Number(n) || 0; return (n < 0 ? '-$ ' : '$ ') + Math.abs(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 var RS_COLS = '<colgroup><col style="width:30%"><col style="width:20%"><col style="width:28%"><col style="width:22%"></colgroup>';
+// La nota sale en la hoja solo si el comprobante sigue sin conciliar (ni ok ni en un grupo)
+function filaNota(t) { return '<tr class="rs-nota"><td colspan="4">' + esc(t) + '</td></tr>'; }
 function filaComp(c) {
-  return '<tr><td>' + esc(nomTipo(c.tipo)) + '</td><td>' + fFechaL(c.fecha) + '</td><td class="num">' + fmtRs(c.saldo) + '</td><td></td></tr>';
+  var n = !(D.conciliacion.items || {})[c.key] ? notaDe(c.key) : '';
+  return '<tr' + (n ? ' class="rs-con-nota"' : '') + '><td>' + esc(nomTipo(c.tipo)) + '</td><td>' + fFechaL(c.fecha) + '</td><td class="num">' + fmtRs(c.saldo) + '</td><td></td></tr>'
+    + (n ? filaNota(n) : '');
 }
 function filaTotal(v) { return '<tr class="rs-total"><td></td><td class="rs-total-lbl">TOTAL</td><td class="num">' + fmtRs(v) + '</td><td></td></tr>'; }
 function bloqueSimple(tit, arr, tot) {
@@ -537,7 +565,8 @@ function renderResumen(rep, e) {
     R.conAnt.forEach(function (x, i) {
       izq += (i ? '<tr class="rs-sep"><td colspan="4"></td></tr>' : '') + x.items.map(filaComp).join('')
         + '<tr class="rs-neto"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-etq">'
-        + (Math.abs(x.neto) < 0.01 ? '' : x.neto > 0 ? 'FALTANTE' : 'SOBRANTE') + '</td></tr>';
+        + (Math.abs(x.neto) < 0.01 ? '' : x.neto > 0 ? 'FALTANTE' : 'SOBRANTE') + '</td></tr>'
+        + (Math.abs(x.neto) >= 0.01 && !x.g.diferenciaOk && x.g.nota ? filaNota(x.g.nota) : '');
     });
     izq += filaTotal(R.totConAnt) + '</tbody></table></div>';
   }
