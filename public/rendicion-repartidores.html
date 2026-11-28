@@ -362,7 +362,6 @@ function renderLista() {
     h += '<div class="rcard-monto">' + fmt(e.saldoChess) + '</div><div class="rcard-lbl">saldo en Chess</div>'
       + '<div class="rcard-pie">'
       + (e.nuevos ? '<span class="pill pill-azul">' + e.nuevos + ' nuevo' + (e.nuevos > 1 ? 's' : '') + '</span>' : '')
-      + (e.aFavor < 0 ? '<span class="pill pill-verde">sin asignar ' + fmt(-e.aFavor) + '</span>' : '')
       + '</div>';
     h += '<div class="rcard-chess"><span>Debe sin conciliar</span>'
       + (e.pend.length ? '<b>' + fmt(e.debe) + '</b>' : '<b style="color:#0F8A5F">✓ Al día</b>') + '</div></div>';
