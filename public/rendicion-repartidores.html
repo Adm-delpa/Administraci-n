@@ -564,7 +564,7 @@ function renderResumen(rep, e) {
   return '<div class="rs-head no-print"><div class="muted">' + (coincide ? '✓ El total coincide con el saldo en Chess.' : '⚠ El total no coincide con el saldo en Chess (' + fmt(e.saldoChess) + ').') + '</div>'
     + '<button class="btn" onclick="window.print()">Imprimir / PDF</button></div>'
     + '<div class="rs-hoja">'
-    + '<div class="rs-enc"><img class="rs-logo" src="/LOGO%20DP%20NEGRO.png" alt=""><div class="rs-enc-txt"><div class="rs-emp">Distribuidora del Palacio S.A.</div><div class="rs-doc">Resumen de cuenta corriente</div></div>'
+    + '<div class="rs-enc"><img class="rs-logo" src="/LOGO%20DP%20NEGRO.png" alt=""><div class="rs-enc-txt"><div class="rs-emp">Distribuidora del Palacio S.A.</div><div class="rs-doc">Resumen diferencia de reparto/mercadería</div></div>'
     + '<div class="rs-enc-der"><div class="rs-lbl">Fecha</div><div class="rs-dato">' + fecha + '</div></div></div>'
     + '<div class="rs-rep"><div><div class="rs-lbl">Repartidor</div><div class="rs-dato">' + esc(rep.nombre) + '</div></div><div><div class="rs-lbl">Cliente</div><div class="rs-dato">' + esc(rep.codigo) + '</div></div></div>'
     + '<div class="rs-grid"><div>' + (izq || '') + '</div><div>' + (der || '') + '</div></div>'
