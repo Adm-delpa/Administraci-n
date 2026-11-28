@@ -2362,15 +2362,21 @@ app.post('/api/repartidores/conciliacion', async (req, res) => {
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       let todas = [...cKeys];
       const notas = [];
+      let parcialPrevio = 0;
       for (const g of gIds) {
         const prev = conc.grupos[g];
         if (!prev) continue;
         todas = todas.concat(prev.keys);
         if (prev.nota) notas.push(prev.nota);
+        parcialPrevio += Number(prev.parcial) || 0;
         delete conc.grupos[g];
       }
       if (nota) notas.push(nota);
       conc.grupos[id] = { id, keys: todas, nota: notas.join(' · '), usuario: quien, fecha: ahora };
+      // parcial: monto conciliado de lo seleccionado; el resto (suma - parcial) queda pendiente.
+      // Al unir grupos que ya tenían parciales, se acumulan.
+      const parcialNuevo = Math.round((Number(req.body.parcial) || 0) * 100) / 100;
+      if (parcialPrevio || parcialNuevo) conc.grupos[id].parcial = Math.round((parcialPrevio + parcialNuevo) * 100) / 100;
       // cerrar: "ya no falta nada", la diferencia queda registrada en el grupo y no como pendiente
       if (req.body.cerrar) Object.assign(conc.grupos[id], { diferenciaOk: true, notaOk: '', usuarioOk: quien, fechaOk: ahora });
       for (const k of todas) conc.items[k] = { estado: 'grupo', grupo: id, usuario: quien, fecha: ahora };

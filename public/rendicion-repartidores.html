@@ -118,6 +118,11 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
 .modal{background:#fff;border-radius:14px;padding:1.4rem;max-width:430px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:.6rem}
 .modal-tit{font-size:16px;font-weight:700}
 .modal-txt{font-size:14px;color:#3F3D46;line-height:1.5;margin-bottom:.3rem}
+.mp-lbl{font-size:12px;font-weight:700;color:#6B6876;margin-top:.2rem}
+.mp-input{padding:10px 12px;border:1.5px solid #DDDBD6;border-radius:8px;font-family:inherit;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;outline:none}
+.mp-input:focus{border-color:#E8730C}
+.mp-resto{font-size:14px}
+.mp-error{font-size:12px;color:#B91C1C;font-weight:600;min-height:1em}
 .modal-op{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;white-space:normal;padding:10px 14px}
 .modal-op span{font-size:12px;font-weight:500;opacity:.9}
 /* Resumen (formato planilla) */
@@ -143,6 +148,11 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
 .rs-etq{font-size:10px;font-weight:700;letter-spacing:.02em;color:#6B6876;padding-left:8px!important;overflow:visible!important;text-overflow:clip!important}
 .rs-sep td{height:10px;border:none}
 .rs-con-nota td{border-bottom:none}
+.rs-pend td{font-size:11px;font-style:italic;color:#4B4853;border-bottom:none}
+.rs-noinc{margin-top:1.6rem;break-inside:avoid}
+.rs-tit-sub{text-transform:none;letter-spacing:0;font-weight:600}
+.rs-nota-col{white-space:normal!important;overflow:visible!important;font-style:italic;color:#4B4853;padding-left:12px!important;font-weight:400}
+.rs-sin-linea td{border-bottom:none}
 .rs-nota td{white-space:normal!important;overflow:visible!important;font-size:11px;font-style:italic;color:#4B4853;padding:0 4px 5px 14px!important}
 .rs-total td{border-bottom:none;font-weight:700;padding-top:7px;overflow:visible;text-overflow:clip}
 .rs-total td.num{border-top:1.5px solid #18181A}
@@ -225,8 +235,25 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
     </div>
     <input id="barra-nota" placeholder="Nota (opcional)">
     <button class="btn btn-pri" id="btn-conciliar" onclick="accion('conciliar')">Conciliar</button>
+    <button class="btn" id="btn-parcial" onclick="conciliarParcial()">Conciliar saldo parcial</button>
     <button class="btn btn-ok" id="btn-ok" onclick="accion('ok')">Está ok</button>
     <button class="btn" onclick="limpiarSel()">Cancelar</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-parcial">
+  <div class="modal">
+    <div class="modal-tit">Conciliar saldo parcial</div>
+    <div class="modal-txt">Seleccionado: <b id="mp-total"></b></div>
+    <label class="mp-lbl" for="mp-monto">Monto a conciliar</label>
+    <input id="mp-monto" class="mp-input" inputmode="decimal" autocomplete="off" placeholder="Ej: 128.260">
+    <div class="mp-resto">Queda pendiente: <b id="mp-resto">—</b></div>
+    <div class="mp-error" id="mp-error"></div>
+    <div class="muted">Lo conciliado suma al descuento. Lo pendiente queda en "Faltante de abonar" hasta que lo concilies. Si escribiste una nota abajo, se guarda en el saldo pendiente.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:.5rem">
+      <button class="btn" data-r="">Cancelar</button>
+      <button class="btn btn-pri" data-r="ok">Conciliar</button>
+    </div>
   </div>
 </div>
 
@@ -289,9 +316,11 @@ function estadoRepartidor(cod) {
     if (!cs.length || cs[0].cliente !== cod) return;
     var dif = r2(cs.reduce(function (s, c) { return s + monto(c); }, 0));
     var fecha = cs.map(function (c) { return c.fecha; }).sort().pop();
-    var obj = { g: g, cs: cs, dif: dif, fecha: fecha };
+    // parcial: parte ya conciliada (va al descuento); lo pendiente es la suma menos esa parte
+    var parcial = Number(g.parcial) || 0;
+    var obj = { g: g, cs: cs, dif: dif, parcial: parcial, pendiente: r2(dif - parcial), fecha: fecha };
     gruposRep.push(obj);
-    if (Math.abs(dif) >= 0.01 && !g.diferenciaOk) pend.push({ tipoFila: 'g', key: 'g:' + g.id, grupo: obj, fecha: fecha, monto: dif });
+    if (Math.abs(obj.pendiente) >= 0.01 && !g.diferenciaOk) pend.push({ tipoFila: 'g', key: 'g:' + g.id, grupo: obj, fecha: fecha, monto: obj.pendiente });
   });
   pend.sort(function (a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); });
   var faltantes = pend.filter(function (p) { return p.monto > 0; });
@@ -437,10 +466,11 @@ function renderDetalle(rep) {
         var g = p.grupo;
         h += '<tr' + attrs + '>' + (PUEDE ? '<td><input type="checkbox"' + (sel ? ' checked' : '') + ' onclick="event.stopPropagation();toggle(\'' + p.key + '\')"></td>' : '')
           + '<td>' + fFecha(g.fecha) + '</td>'
-          + '<td colspan="2"><span class="tipo t-DIF">DIFERENCIA</span> <span class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</span>' + btnNota(p.key)
+          + '<td colspan="2">' + (g.parcial ? '<span class="tipo t-DIF">SALDO PENDIENTE</span> <span class="muted">conciliado ' + fmt(g.parcial) + ' de ' + fmt(g.dif) + '</span>'
+            : '<span class="tipo t-DIF">DIFERENCIA</span> <span class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</span>') + btnNota(p.key)
           + '<div class="grupo-det">' + g.cs.map(detComp).join(' · ') + '</div>'
           + (g.g.nota ? '<div class="nota-txt">' + esc(g.g.nota) + '</div>' : '') + '</td>'
-          + '<td class="num' + (g.dif < 0 ? ' neg' : '') + '">' + fmt(g.dif) + '</td>'
+          + '<td class="num' + (g.pendiente < 0 ? ' neg' : '') + '">' + fmt(g.pendiente) + '</td>'
           + '<td class="num col-dias muted">' + dias(g.fecha) + '</td></tr>';
       }
     });
@@ -455,7 +485,9 @@ function renderDetalle(rep) {
       + btnNota('g:' + g.g.id)
       + '<div class="grupo-det">' + g.cs.map(detComp).join(' · ') + '</div>'
       + (g.g.nota ? '<div class="nota-txt">' + esc(g.g.nota) + '</div>' : '') + (g.g.notaOk ? '<div class="nota-txt">' + esc(g.g.notaOk) + '</div>' : '') + '</td>'
-      + '<td class="num">' + (Math.abs(g.dif) < 0.01 ? '<span class="pill pill-verde">da cero</span>'
+      + '<td class="num">' + (g.parcial ? '<span class="pill ' + (Math.abs(g.pendiente) < 0.01 || g.g.diferenciaOk ? 'pill-verde">parcial cerrado' : 'pill-nar">parcial') + '</span>'
+          + '<div style="margin-top:3px">conciliado ' + fmt(g.parcial) + '</div><div class="muted">pendiente ' + fmt(g.pendiente) + '</div>'
+        : Math.abs(g.dif) < 0.01 ? '<span class="pill pill-verde">da cero</span>'
         : '<span class="pill ' + (g.g.diferenciaOk ? 'pill-verde' : 'pill-nar') + '">' + (g.g.diferenciaOk ? 'cerrado' : 'dif. pendiente') + '</span>'
           + '<div style="margin-top:3px">' + fmt(g.dif) + '</div><div class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</div>') + '</td>'
       + '<td class="muted">' + esc(g.g.usuario || '') + '</td>'
@@ -509,17 +541,33 @@ function fFechaL(s) { if (!s) return '—'; var p = s.slice(0, 10).split('-'); r
 function porFecha(a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); }
 function nomTipo(t) { return t === 'FAC.PRES' ? 'FAC PRESUPUESTO' : t === 'DEV.PRES' ? 'DEV PRESUPUESTO' : t; }
 
+// "Faltante de abonar" (no suma al total): faltantes sin conciliar ni ok, la parte pendiente de
+// una conciliación parcial y las diferencias que quedaron pendientes al conciliar.
 function armarResumen(cod) {
   var comps = Object.values(D.comprobantes).filter(function (c) { return c.cliente === cod && c.enChess; });
-  var usado = {}, conAnt = [], gruposPres = [];
+  var items = D.conciliacion.items || {};
+  var usado = {}, conAnt = [], gruposPres = [], noInc = [], fsExtra = [];
   Object.values(D.conciliacion.grupos || {}).forEach(function (g) {
     var cs = g.keys.map(function (k) { return D.comprobantes[k]; }).filter(function (c) { return c && c.enChess && c.cliente === cod; });
     if (!cs.length) return;
+    var S = r2(cs.reduce(function (s, c) { return s + c.saldo; }, 0));
+    var A = Number(g.parcial) || 0;
+    var P = (!g.diferenciaOk && Math.abs(S - A) >= 0.01) ? r2(S - A) : 0;   // lo pendiente del grupo
+    var notaG = g.nota || cs.map(function (c) { return notaDe(c.key); }).filter(Boolean).join(' · ');
     if (cs.some(function (c) { return c.tipo === 'ANTICIPO'; })) {
-      var noAnt = cs.filter(function (c) { return c.tipo !== 'ANTICIPO'; }).sort(porFecha);
-      var ants = cs.filter(function (c) { return c.tipo === 'ANTICIPO'; }).sort(porFecha);
-      var items = noAnt.concat(ants);
-      conAnt.push({ g: g, items: items, neto: r2(items.reduce(function (s, c) { return s + c.saldo; }, 0)), fecha: items[0].fecha });
+      var ord = cs.filter(function (c) { return c.tipo !== 'ANTICIPO'; }).sort(porFecha)
+        .concat(cs.filter(function (c) { return c.tipo === 'ANTICIPO'; }).sort(porFecha));
+      if (P && !A) noInc.push({ grupo: ord, neto: S, nota: notaG, fecha: ord[0].fecha });   // diferencia pendiente: va entera abajo
+      else {
+        conAnt.push({ g: g, items: ord, neto: S, pend: P, incl: r2(S - P), fecha: ord[0].fecha });
+        if (P) noInc.push({ tipo: ord[0].tipo, fecha: ord[0].fecha, monto: P, nota: notaG });         // parte pendiente de un parcial
+      }
+      cs.forEach(function (c) { usado[c.key] = true; });
+    } else if (P) {
+      // parcial o diferencia pendiente sin anticipos: lo conciliado suma arriba, lo pendiente va abajo
+      var base = cs.filter(function (c) { return c.tipo === 'FALTANTE'; })[0] || cs[0];
+      if (Math.abs(S - P) >= 0.01) fsExtra.push({ tipo: base.tipo, fecha: base.fecha, saldo: r2(S - P) });
+      noInc.push({ tipo: base.tipo, fecha: base.fecha, monto: P, nota: notaG });
       cs.forEach(function (c) { usado[c.key] = true; });
     } else {
       var pres = cs.filter(function (c) { return c.tipo === 'FAC.PRES' || c.tipo === 'DEV.PRES'; }).sort(porFecha);
@@ -528,16 +576,22 @@ function armarResumen(cod) {
   });
   conAnt.sort(porFecha);
   var libres = comps.filter(function (c) { return !usado[c.key]; });
+  libres.forEach(function (c) {
+    if (c.tipo === 'FALTANTE' && !items[c.key]) { noInc.push({ tipo: c.tipo, fecha: c.fecha, monto: c.saldo, nota: notaDe(c.key) }); usado[c.key] = true; }
+  });
+  libres = libres.filter(function (c) { return !usado[c.key]; });
+  noInc.sort(porFecha);
   var presSueltos = libres.filter(function (c) { return c.tipo === 'FAC.PRES' || c.tipo === 'DEV.PRES'; }).map(function (c) { return [c]; });
   var bloquesPres = gruposPres.concat(presSueltos).sort(function (a, b) { return porFecha(a[0], b[0]); });
-  var fs = libres.filter(function (c) { return c.tipo === 'FALTANTE' || c.tipo === 'SOBRANTE'; }).sort(porFecha);
+  var fs = libres.filter(function (c) { return c.tipo === 'FALTANTE' || c.tipo === 'SOBRANTE'; }).concat(fsExtra).sort(porFecha);
   var antsLibres = libres.filter(function (c) { return c.tipo === 'ANTICIPO'; }).sort(porFecha);
   var otros = libres.filter(function (c) { return ['FALTANTE', 'SOBRANTE', 'ANTICIPO', 'FAC.PRES', 'DEV.PRES'].indexOf(c.tipo) < 0; }).sort(porFecha);
   var suma = function (arr) { return r2(arr.reduce(function (s, c) { return s + c.saldo; }, 0)); };
   return {
-    conAnt: conAnt, totConAnt: r2(conAnt.reduce(function (s, x) { return s + x.neto; }, 0)),
+    conAnt: conAnt, totConAnt: r2(conAnt.reduce(function (s, x) { return s + x.incl; }, 0)),
     bloquesPres: bloquesPres, totPres: r2(bloquesPres.reduce(function (s, b) { return s + suma(b); }, 0)),
-    fs: fs, totFs: suma(fs), antsLibres: antsLibres, totAnts: suma(antsLibres), otros: otros, totOtros: suma(otros)
+    fs: fs, totFs: suma(fs), antsLibres: antsLibres, totAnts: suma(antsLibres), otros: otros, totOtros: suma(otros),
+    noInc: noInc, totNoInc: r2(noInc.reduce(function (s, x) { return s + (x.grupo ? x.neto : x.monto); }, 0))
   };
 }
 
@@ -562,11 +616,12 @@ function renderResumen(rep, e) {
   var izq = '', der = '';
   if (R.conAnt.length) {
     izq += '<div class="rs-bloque"><div class="rs-tit">Faltantes con transferencias</div><table class="rs-tabla">' + RS_COLS + '<tbody>';
+    var etq = function (v) { return Math.abs(v) < 0.01 ? '' : v > 0 ? 'FALTANTE' : 'SOBRANTE'; };
     R.conAnt.forEach(function (x, i) {
       izq += (i ? '<tr class="rs-sep"><td colspan="4"></td></tr>' : '') + x.items.map(filaComp).join('')
-        + '<tr class="rs-neto"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-etq">'
-        + (Math.abs(x.neto) < 0.01 ? '' : x.neto > 0 ? 'FALTANTE' : 'SOBRANTE') + '</td></tr>'
-        + (Math.abs(x.neto) >= 0.01 && !x.g.diferenciaOk && x.g.nota ? filaNota(x.g.nota) : '');
+        + '<tr class="rs-neto"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-etq">' + (x.pend ? '' : etq(x.neto)) + '</td></tr>'
+        + (x.pend ? '<tr class="rs-pend"><td colspan="2">Faltante de abonar (ver abajo)</td><td class="num">' + fmtRs(-x.pend) + '</td><td></td></tr>'
+          + '<tr class="rs-neto"><td></td><td></td><td class="num">' + fmtRs(x.incl) + '</td><td class="rs-etq">' + etq(x.incl) + '</td></tr>' : '');
     });
     izq += filaTotal(R.totConAnt) + '</tbody></table></div>';
   }
@@ -583,14 +638,27 @@ function renderResumen(rep, e) {
     ['FAC/DEV presupuesto', R.totPres, R.bloquesPres.length], ['Faltantes/sobrantes', R.totFs, R.fs.length], ['Otros comprobantes', R.totOtros, R.otros.length]]
     .filter(function (l) { return l[2]; });
   var total = r2(lineas.reduce(function (s, l) { return s + l[1]; }, 0));
-  var coincide = Math.abs(total - e.saldoChess) < 0.01;
+  var coincide = Math.abs(total + R.totNoInc - e.saldoChess) < 0.01;
+  var abajo = '';
+  if (R.noInc.length) {
+    abajo = '<div class="rs-bloque rs-noinc"><div class="rs-tit">Faltante de abonar <span class="rs-tit-sub">(no incluidos en el descuento de este mes)</span></div>'
+      + '<table class="rs-tabla"><colgroup><col style="width:17%"><col style="width:13%"><col style="width:17%"><col style="width:53%"></colgroup><tbody>'
+      + R.noInc.map(function (x) {
+        if (x.grupo) {
+          return x.grupo.map(function (c) { return '<tr class="rs-sin-linea"><td>' + esc(nomTipo(c.tipo)) + '</td><td>' + fFechaL(c.fecha) + '</td><td class="num">' + fmtRs(c.saldo) + '</td><td></td></tr>'; }).join('')
+            + '<tr class="rs-neto"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-nota-col">' + esc(x.nota || '') + '</td></tr>';
+        }
+        return '<tr><td>' + esc(nomTipo(x.tipo)) + '</td><td>' + fFechaL(x.fecha) + '</td><td class="num">' + fmtRs(x.monto) + '</td><td class="rs-nota-col">' + esc(x.nota || '') + '</td></tr>';
+      }).join('')
+      + '<tr class="rs-total"><td></td><td class="rs-total-lbl">TOTAL</td><td class="num">' + fmtRs(R.totNoInc) + '</td><td></td></tr></tbody></table></div>';
+  }
   var caja = '<div class="rs-box"><div class="rs-box-tit">Resumen</div><table class="rs-tabla rs-tabla-box"><tbody>'
     + lineas.map(function (l) { return '<tr><td>' + l[0] + '</td><td class="num">' + fmtRs(l[1]) + '</td></tr>'; }).join('')
     + '<tr class="rs-box-total"><td>Total a cobrar</td><td class="num">' + fmtRs(total) + '</td></tr></tbody></table></div>';
   var fecha = D.sync ? fFechaL(new Date(D.sync.fecha).toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })) : fFechaL(new Date().toISOString().slice(0, 10));
 
   // Arriba, solo en pantalla: botón y control contra Chess (no salen en el PDF)
-  return '<div class="rs-head no-print"><div class="muted">' + (coincide ? '✓ El total coincide con el saldo en Chess.' : '⚠ El total no coincide con el saldo en Chess (' + fmt(e.saldoChess) + ').') + '</div>'
+  return '<div class="rs-head no-print"><div class="muted">' + (coincide ? '✓ Total a cobrar + faltante de abonar coincide con el saldo en Chess.' : '⚠ Total a cobrar + faltante de abonar no coincide con el saldo en Chess (' + fmt(e.saldoChess) + ').') + '</div>'
     + '<button class="btn" onclick="window.print()">Imprimir / PDF</button></div>'
     + '<div class="rs-hoja">'
     + '<div class="rs-enc"><img class="rs-logo" src="/LOGO%20DP%20NEGRO.png" alt=""><div class="rs-enc-txt"><div class="rs-emp">Distribuidora del Palacio S.A.</div><div class="rs-doc">Resumen diferencia de reparto/mercadería</div></div>'
@@ -598,6 +666,7 @@ function renderResumen(rep, e) {
     + '<div class="rs-rep"><div><div class="rs-lbl">Repartidor</div><div class="rs-dato">' + esc(rep.nombre) + '</div></div><div><div class="rs-lbl">Cliente</div><div class="rs-dato">' + esc(rep.codigo) + '</div></div></div>'
     + '<div class="rs-grid"><div>' + (izq || '') + '</div><div>' + (der || '') + '</div></div>'
     + '<div class="rs-pie">' + caja + '</div>'
+    + abajo
     + '</div>';
 }
 
@@ -607,7 +676,7 @@ function limpiarSel() { SEL = {}; document.getElementById('barra-nota').value = 
 function montoSel(k) {
   if (k.indexOf('g:') === 0) {
     var g = D.conciliacion.grupos[k.slice(2)];
-    return g ? g.keys.reduce(function (s, kk) { var c = D.comprobantes[kk]; return s + (c ? monto(c) : 0); }, 0) : 0;
+    return g ? g.keys.reduce(function (s, kk) { var c = D.comprobantes[kk]; return s + (c ? monto(c) : 0); }, 0) - (Number(g.parcial) || 0) : 0;
   }
   var c = D.comprobantes[k]; return c ? monto(c) : 0;
 }
@@ -658,6 +727,64 @@ async function accion(tipo) {
 }
 
 // Pregunta si con esta conciliación ya no falta nada (cierra) o queda una parte pendiente
+// Monto escrito a la argentina: "128.260", "128.260,50", "128260,5"; también "128260.50"
+function parseMonto(s) {
+  s = String(s || '').replace(/[\s$]/g, '');
+  if (!s) return NaN;
+  if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+  else if (!/\.\d{1,2}$/.test(s)) s = s.replace(/\./g, '');
+  return Number(s);
+}
+
+// Conciliar saldo parcial: se concilia el monto escrito y el resto de lo seleccionado queda pendiente
+function pedirMontoParcial(suma) {
+  return new Promise(function (resolve) {
+    var m = document.getElementById('modal-parcial'), inp = document.getElementById('mp-monto');
+    var resto = document.getElementById('mp-resto'), err = document.getElementById('mp-error');
+    document.getElementById('mp-total').textContent = fmt(suma);
+    inp.value = ''; resto.textContent = '—'; err.textContent = '';
+    function valor() { var a = r2(parseMonto(inp.value)); return isNaN(a) ? null : a; }
+    function validar() {
+      var a = valor();
+      if (a === null) { resto.textContent = '—'; return 'Escribí un monto.'; }
+      resto.textContent = fmt(r2(suma - a));
+      if (a <= 0) return 'El monto tiene que ser mayor a cero.';
+      if (a >= suma) return 'Tiene que ser menor a lo seleccionado. Si es todo, usá "Conciliar" o "Está ok".';
+      return '';
+    }
+    function cerrar(r) { m.classList.remove('on'); m.onclick = null; inp.oninput = null; inp.onkeydown = null; resolve(r); }
+    function confirmar() { var e = validar(); if (e) { err.textContent = e; inp.focus(); return; } cerrar(valor()); }
+    inp.oninput = function () { validar(); err.textContent = ''; };
+    inp.onkeydown = function (ev) { if (ev.key === 'Enter') confirmar(); if (ev.key === 'Escape') cerrar(null); };
+    m.onclick = function (ev) {
+      var b = ev.target.closest('[data-r]');
+      if (b) { if (b.getAttribute('data-r') === 'ok') confirmar(); else cerrar(null); }
+      else if (ev.target === m) cerrar(null);
+    };
+    m.classList.add('on');
+    setTimeout(function () { inp.focus(); }, 30);
+  });
+}
+
+async function conciliarParcial() {
+  var ks = Object.keys(SEL);
+  if (!ks.length || GUARDANDO) return;
+  var suma = r2(ks.reduce(function (s, k) { return s + montoSel(k); }, 0));
+  if (suma <= 0) { alert('Para conciliar una parte, lo seleccionado tiene que dar un saldo a cobrar (mayor a cero).'); return; }
+  var a = await pedirMontoParcial(suma);
+  if (a === null) return;
+  var nota = document.getElementById('barra-nota').value.trim();
+  setGuardando(true);
+  try {
+    await enviar({ accion: 'conciliar', keys: ks, nota: nota, parcial: a });
+    SEL = {}; document.getElementById('barra-nota').value = '';
+    toast('Conciliado ' + fmt(a) + '. Queda pendiente ' + fmt(r2(suma - a)));
+    render();
+    cargar();
+  } catch (e) { alert('No se pudo guardar.\n\n' + e.message); }
+  setGuardando(false);
+}
+
 function preguntarCierre(suma) {
   return new Promise(function (resolve) {
     var m = document.getElementById('modal-cierre');
