@@ -113,6 +113,47 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
 .modal-txt{font-size:14px;color:#3F3D46;line-height:1.5;margin-bottom:.3rem}
 .modal-op{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;white-space:normal;padding:10px 14px}
 .modal-op span{font-size:12px;font-weight:500;opacity:.9}
+/* Resumen (formato planilla) */
+.rs-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:1rem;flex-wrap:wrap}
+.rs-hoja{background:#fff;border:1px solid #DDDBD6;border-radius:12px;padding:2rem 2.2rem;color:#18181A;max-width:900px}
+.rs-enc{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:2px solid #18181A}
+.rs-logo{width:46px;height:46px;object-fit:contain}
+.rs-enc-txt{flex:1}
+.rs-emp{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6B6876}
+.rs-doc{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.rs-enc-der{text-align:right}
+.rs-lbl{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8A8792}
+.rs-dato{font-size:14px;font-weight:600;margin-top:1px}
+.rs-rep{display:flex;gap:3rem;padding:12px 0;margin-bottom:22px;border-bottom:1px solid #DDDBD6}
+.rs-grid{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem;align-items:start}
+.rs-bloque{margin-bottom:1.6rem}
+.rs-tit{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:0 0 5px;margin-bottom:4px;border-bottom:1.5px solid #18181A}
+.rs-tabla{width:100%;border-collapse:collapse;table-layout:fixed}
+.rs-tabla td{padding:3px 4px;border:none;border-bottom:1px solid #F0EEEB;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs-tabla tr:hover td{background:none}
+.rs-neto td{border-bottom:none;padding-bottom:4px}
+.rs-neto td.num{font-weight:700;border-top:1px solid #8A8792}
+.rs-etq{font-size:10px;font-weight:700;letter-spacing:.02em;color:#6B6876;padding-left:8px!important;overflow:visible!important;text-overflow:clip!important}
+.rs-sep td{height:10px;border:none}
+.rs-total td{border-bottom:none;font-weight:700;padding-top:7px;overflow:visible;text-overflow:clip}
+.rs-total td.num{border-top:1.5px solid #18181A}
+.rs-total-lbl{text-align:right;padding-right:10px!important;font-size:11px!important;letter-spacing:.06em}
+.rs-pie{margin-top:.6rem;break-inside:avoid}
+.rs-box{border:2px solid #18181A;border-radius:6px;padding:.8rem 1.1rem}
+.rs-box-tit{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+.rs-tabla-box{table-layout:auto}
+.rs-tabla-box td{font-size:12.5px;font-weight:600}
+.rs-box-total td{border-bottom:none;border-top:1.5px solid #18181A;font-size:14px;font-weight:800;padding-top:6px}
+@media (max-width:760px){ .rs-grid{grid-template-columns:1fr;gap:1rem} .rs-hoja{padding:1rem} .rs-rep{gap:1.5rem} }
+@page{size:A4;margin:14mm}
+@media print{
+  body{background:#fff;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .topbar,.breadcrumb,.page-head,.no-print,.barra,.toast,.modal-bg{display:none!important}
+  .page{padding:0;max-width:none}
+  .rs-hoja{border:none;padding:0;border-radius:0;max-width:none}
+  .rs-grid{grid-template-columns:1fr 1fr}
+  .rs-tabla td{font-size:11px}
+}
 .toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#18181A;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:600;z-index:100;display:none}
 
 @media (max-width:640px){
@@ -345,8 +386,12 @@ function renderDetalle(rep) {
   document.getElementById('titulo').textContent = rep.nombre;
   document.getElementById('bc-actual').innerHTML = '<a href="#">Rendición repartidores</a><span class="breadcrumb-sep"> › </span>' + esc(rep.nombre);
 
-  var h = '<div style="margin-bottom:1rem"><button class="btn-link" onclick="location.hash=\'\'">← Todos los repartidores</button> <span class="muted">· Cliente ' + esc(cod) + '</span></div>'
-    + '<div class="resumen">'
+  var h = '<div class="no-print" style="margin-bottom:1rem"><button class="btn-link" onclick="location.hash=\'\'">← Todos los repartidores</button> <span class="muted">· Cliente ' + esc(cod) + '</span></div>'
+    + '<div class="filtros no-print" style="margin-bottom:1rem">' + [['conciliar', 'Conciliar'], ['resumen', 'Resumen']].map(function (t) {
+      return '<button class="chip' + (VISTA_DET === t[0] ? ' on' : '') + '" onclick="VISTA_DET=\'' + t[0] + '\';SEL={};render()">' + t[1] + '</button>';
+    }).join('') + '</div>';
+  if (VISTA_DET === 'resumen') { document.getElementById('vista').innerHTML = h + renderResumen(rep, e); return; }
+  h += '<div class="resumen">'
     + '<div class="res-card"><div class="rcard-lbl">Debe sin conciliar</div><div class="res-val" style="color:' + (e.debe > 0 ? '#B91C1C' : '#0F8A5F') + '">' + fmt(e.debe) + '</div></div>'
     + '<div class="res-card"><div class="rcard-lbl">Anticipos / a favor sin asignar</div><div class="res-val neg">' + fmt(-e.aFavor) + '</div></div>'
     + '<div class="res-card"><div class="rcard-lbl">Saldo en Chess</div><div class="res-val">' + fmt(e.saldoChess) + '</div></div>'
@@ -425,6 +470,103 @@ function renderDetalle(rep) {
     + '</details>';
 
   document.getElementById('vista').innerHTML = h;
+}
+
+// ── Resumen: composición del saldo en Chess, como la planilla de la usuaria ──
+// 1) Faltantes con transferencias: conciliaciones que incluyen anticipos (neto de cada una)
+// 2) FAC/DEV presupuesto: todos los presupuestos (los conciliados entre sí, juntos)
+// 3) Faltantes/sobrantes: los sueltos, que no están conciliados con anticipos
+// Más anticipos sin asignar y otros comprobantes si los hay. El total debe dar el saldo en Chess.
+var VISTA_DET = 'conciliar';
+function fFechaL(s) { if (!s) return '—'; var p = s.slice(0, 10).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+function porFecha(a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); }
+function nomTipo(t) { return t === 'FAC.PRES' ? 'FAC PRESUPUESTO' : t === 'DEV.PRES' ? 'DEV PRESUPUESTO' : t; }
+
+function armarResumen(cod) {
+  var comps = Object.values(D.comprobantes).filter(function (c) { return c.cliente === cod && c.enChess; });
+  var usado = {}, conAnt = [], gruposPres = [];
+  Object.values(D.conciliacion.grupos || {}).forEach(function (g) {
+    var cs = g.keys.map(function (k) { return D.comprobantes[k]; }).filter(function (c) { return c && c.enChess && c.cliente === cod; });
+    if (!cs.length) return;
+    if (cs.some(function (c) { return c.tipo === 'ANTICIPO'; })) {
+      var noAnt = cs.filter(function (c) { return c.tipo !== 'ANTICIPO'; }).sort(porFecha);
+      var ants = cs.filter(function (c) { return c.tipo === 'ANTICIPO'; }).sort(porFecha);
+      var items = noAnt.concat(ants);
+      conAnt.push({ g: g, items: items, neto: r2(items.reduce(function (s, c) { return s + c.saldo; }, 0)), fecha: items[0].fecha });
+      cs.forEach(function (c) { usado[c.key] = true; });
+    } else {
+      var pres = cs.filter(function (c) { return c.tipo === 'FAC.PRES' || c.tipo === 'DEV.PRES'; }).sort(porFecha);
+      if (pres.length > 1) { gruposPres.push(pres); pres.forEach(function (c) { usado[c.key] = true; }); }
+    }
+  });
+  conAnt.sort(porFecha);
+  var libres = comps.filter(function (c) { return !usado[c.key]; });
+  var presSueltos = libres.filter(function (c) { return c.tipo === 'FAC.PRES' || c.tipo === 'DEV.PRES'; }).map(function (c) { return [c]; });
+  var bloquesPres = gruposPres.concat(presSueltos).sort(function (a, b) { return porFecha(a[0], b[0]); });
+  var fs = libres.filter(function (c) { return c.tipo === 'FALTANTE' || c.tipo === 'SOBRANTE'; }).sort(porFecha);
+  var antsLibres = libres.filter(function (c) { return c.tipo === 'ANTICIPO'; }).sort(porFecha);
+  var otros = libres.filter(function (c) { return ['FALTANTE', 'SOBRANTE', 'ANTICIPO', 'FAC.PRES', 'DEV.PRES'].indexOf(c.tipo) < 0; }).sort(porFecha);
+  var suma = function (arr) { return r2(arr.reduce(function (s, c) { return s + c.saldo; }, 0)); };
+  return {
+    conAnt: conAnt, totConAnt: r2(conAnt.reduce(function (s, x) { return s + x.neto; }, 0)),
+    bloquesPres: bloquesPres, totPres: r2(bloquesPres.reduce(function (s, b) { return s + suma(b); }, 0)),
+    fs: fs, totFs: suma(fs), antsLibres: antsLibres, totAnts: suma(antsLibres), otros: otros, totOtros: suma(otros)
+  };
+}
+
+// La hoja del resumen es lo que se le entrega al repartidor: sin estados internos ni controles.
+function fmtRs(n) { n = Number(n) || 0; return (n < 0 ? '-$ ' : '$ ') + Math.abs(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+var RS_COLS = '<colgroup><col style="width:30%"><col style="width:20%"><col style="width:28%"><col style="width:22%"></colgroup>';
+function filaComp(c) {
+  return '<tr><td>' + esc(nomTipo(c.tipo)) + '</td><td>' + fFechaL(c.fecha) + '</td><td class="num">' + fmtRs(c.saldo) + '</td><td></td></tr>';
+}
+function filaTotal(v) { return '<tr class="rs-total"><td></td><td class="rs-total-lbl">TOTAL</td><td class="num">' + fmtRs(v) + '</td><td></td></tr>'; }
+function bloqueSimple(tit, arr, tot) {
+  if (!arr.length) return '';
+  return '<div class="rs-bloque"><div class="rs-tit">' + tit + '</div><table class="rs-tabla">' + RS_COLS + '<tbody>' + arr.map(filaComp).join('') + filaTotal(tot) + '</tbody></table></div>';
+}
+
+function renderResumen(rep, e) {
+  var R = armarResumen(String(rep.codigo));
+  var izq = '', der = '';
+  if (R.conAnt.length) {
+    izq += '<div class="rs-bloque"><div class="rs-tit">Faltantes con transferencias</div><table class="rs-tabla">' + RS_COLS + '<tbody>';
+    R.conAnt.forEach(function (x, i) {
+      izq += (i ? '<tr class="rs-sep"><td colspan="4"></td></tr>' : '') + x.items.map(filaComp).join('')
+        + '<tr class="rs-neto"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-etq">'
+        + (Math.abs(x.neto) < 0.01 ? '' : x.neto > 0 ? 'FALTANTE' : 'SOBRANTE') + '</td></tr>';
+    });
+    izq += filaTotal(R.totConAnt) + '</tbody></table></div>';
+  }
+  izq += bloqueSimple('Anticipos sin asignar', R.antsLibres, R.totAnts);
+  if (R.bloquesPres.length) {
+    der += '<div class="rs-bloque"><div class="rs-tit">FAC/DEV presupuesto</div><table class="rs-tabla">' + RS_COLS + '<tbody>'
+      + R.bloquesPres.map(function (b) { return b.map(filaComp).join(''); }).join('')
+      + filaTotal(R.totPres) + '</tbody></table></div>';
+  }
+  der += bloqueSimple('Faltantes/sobrantes', R.fs, R.totFs);
+  der += bloqueSimple('Otros comprobantes', R.otros, R.totOtros);
+
+  var lineas = [['Faltantes con transferencias', R.totConAnt, R.conAnt.length], ['Anticipos sin asignar', R.totAnts, R.antsLibres.length],
+    ['FAC/DEV presupuesto', R.totPres, R.bloquesPres.length], ['Faltantes/sobrantes', R.totFs, R.fs.length], ['Otros comprobantes', R.totOtros, R.otros.length]]
+    .filter(function (l) { return l[2]; });
+  var total = r2(lineas.reduce(function (s, l) { return s + l[1]; }, 0));
+  var coincide = Math.abs(total - e.saldoChess) < 0.01;
+  var caja = '<div class="rs-box"><div class="rs-box-tit">Resumen</div><table class="rs-tabla rs-tabla-box"><tbody>'
+    + lineas.map(function (l) { return '<tr><td>' + l[0] + '</td><td class="num">' + fmtRs(l[1]) + '</td></tr>'; }).join('')
+    + '<tr class="rs-box-total"><td>Total a cobrar</td><td class="num">' + fmtRs(total) + '</td></tr></tbody></table></div>';
+  var fecha = D.sync ? fFechaL(new Date(D.sync.fecha).toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })) : fFechaL(new Date().toISOString().slice(0, 10));
+
+  // Arriba, solo en pantalla: botón y control contra Chess (no salen en el PDF)
+  return '<div class="rs-head no-print"><div class="muted">' + (coincide ? '✓ El total coincide con el saldo en Chess.' : '⚠ El total no coincide con el saldo en Chess (' + fmt(e.saldoChess) + ').') + '</div>'
+    + '<button class="btn" onclick="window.print()">Imprimir / PDF</button></div>'
+    + '<div class="rs-hoja">'
+    + '<div class="rs-enc"><img class="rs-logo" src="/LOGO%20DP%20NEGRO.png" alt=""><div class="rs-enc-txt"><div class="rs-emp">Distribuidora del Palacio S.A.</div><div class="rs-doc">Resumen de cuenta corriente</div></div>'
+    + '<div class="rs-enc-der"><div class="rs-lbl">Fecha</div><div class="rs-dato">' + fecha + '</div></div></div>'
+    + '<div class="rs-rep"><div><div class="rs-lbl">Repartidor</div><div class="rs-dato">' + esc(rep.nombre) + '</div></div><div><div class="rs-lbl">Cliente</div><div class="rs-dato">' + esc(rep.codigo) + '</div></div></div>'
+    + '<div class="rs-grid"><div>' + (izq || '') + '</div><div>' + (der || '') + '</div></div>'
+    + '<div class="rs-pie">' + caja + '</div>'
+    + '</div>';
 }
 
 // ── Selección y acciones ──
