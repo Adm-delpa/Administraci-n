@@ -348,28 +348,24 @@ function renderLista() {
   document.getElementById('titulo').textContent = 'Rendición repartidores';
   document.getElementById('bc-actual').innerHTML = 'Rendición repartidores';
   var filas = D.lista.map(function (r) { return { r: r, e: estadoRepartidor(String(r.codigo)) }; });
-  filas.sort(function (a, b) { return (b.e.masViejo > 7) - (a.e.masViejo > 7) || b.e.debe - a.e.debe; });
+  filas.sort(function (a, b) { return b.e.saldoChess - a.e.saldoChess; });
   var tot = filas.reduce(function (s, f) { return s + f.e.debe; }, 0);
   var h = '<div class="resumen">'
-    + '<div class="res-card"><div class="rcard-lbl">Debe sin conciliar (todos)</div><div class="res-val">' + fmt(tot) + '</div></div>'
     + '<div class="res-card"><div class="rcard-lbl">Saldo en Chess (todos)</div><div class="res-val">' + fmt(filas.reduce(function (s, f) { return s + f.e.saldoChess; }, 0)) + '</div></div>'
+    + '<div class="res-card"><div class="rcard-lbl">Debe sin conciliar (todos)</div><div class="res-val">' + fmt(tot) + '</div></div>'
     + '<div class="res-card"><div class="rcard-lbl">Repartidores con pendientes</div><div class="res-val">' + filas.filter(function (f) { return f.e.pend.length; }).length + ' de ' + filas.length + '</div></div>'
     + '</div><div class="grid">';
   filas.forEach(function (f) {
     var e = f.e, cl = !e.pend.length ? 'aldia' : (e.masViejo > 7 ? 'alerta' : (e.debe > 0 ? 'atencion' : ''));
     h += '<div class="rcard ' + cl + '" onclick="location.hash=\'' + f.r.codigo + '\'">'
       + '<div class="rcard-nom">' + esc(f.r.nombre) + '</div><div class="rcard-cod">Cliente ' + esc(f.r.codigo) + '</div>';
-    if (!e.pend.length) {
-      h += '<div class="rcard-monto" style="color:#0F8A5F">✓ Al día</div><div class="rcard-pie"><span class="muted">Nada pendiente de conciliar</span></div>';
-    } else {
-      h += '<div class="rcard-monto">' + fmt(e.debe) + '</div><div class="rcard-lbl">debe sin conciliar</div>'
-        + '<div class="rcard-pie"><span class="pill">' + e.pend.length + ' pendiente' + (e.pend.length > 1 ? 's' : '') + '</span>'
-        + (e.debe > 0 ? '<span class="pill ' + (e.masViejo > 7 ? 'pill-rojo' : 'pill-nar') + '">más viejo: ' + (e.masViejo === 0 ? 'hoy' : e.masViejo + ' día' + (e.masViejo > 1 ? 's' : '')) + '</span>' : '')
-        + (e.nuevos ? '<span class="pill pill-azul">' + e.nuevos + ' nuevo' + (e.nuevos > 1 ? 's' : '') + '</span>' : '')
-        + (e.aFavor < 0 ? '<span class="pill pill-verde">sin asignar ' + fmt(-e.aFavor) + '</span>' : '')
-        + '</div>';
-    }
-    h += '<div class="rcard-chess"><span>Saldo en Chess</span><b>' + fmt(e.saldoChess) + '</b></div></div>';
+    h += '<div class="rcard-monto">' + fmt(e.saldoChess) + '</div><div class="rcard-lbl">saldo en Chess</div>'
+      + '<div class="rcard-pie">'
+      + (e.nuevos ? '<span class="pill pill-azul">' + e.nuevos + ' nuevo' + (e.nuevos > 1 ? 's' : '') + '</span>' : '')
+      + (e.aFavor < 0 ? '<span class="pill pill-verde">sin asignar ' + fmt(-e.aFavor) + '</span>' : '')
+      + '</div>';
+    h += '<div class="rcard-chess"><span>Debe sin conciliar</span>'
+      + (e.pend.length ? '<b>' + fmt(e.debe) + '</b>' : '<b style="color:#0F8A5F">✓ Al día</b>') + '</div></div>';
   });
   h += '</div>';
   document.getElementById('vista').innerHTML = h;
