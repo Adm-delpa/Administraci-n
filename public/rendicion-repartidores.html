@@ -47,6 +47,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .rcard.aldia{border-left-color:#0F8A5F}
 .rcard-nom{font-size:14px;font-weight:700;line-height:1.25}
 .rcard-cod{font-size:11px;color:#9896A0;font-weight:600;margin-top:2px}
+.rcard{display:flex;flex-direction:column}
+.rcard-chess{margin-top:auto;padding-top:.7rem;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:#6B6876;border-top:1px solid #F0EEEB;margin-bottom:-.2rem}
+.rcard-pie{margin-bottom:.7rem}
+.rcard-chess b{font-size:14px;color:#18181A;font-variant-numeric:tabular-nums}
 .rcard-monto{font-size:22px;font-weight:700;margin-top:.8rem;font-variant-numeric:tabular-nums}
 .rcard-lbl{font-size:11px;color:#9896A0;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .rcard-pie{font-size:12px;color:#6B6876;margin-top:.6rem;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -345,6 +349,7 @@ function renderLista() {
   var tot = filas.reduce(function (s, f) { return s + f.e.debe; }, 0);
   var h = '<div class="resumen">'
     + '<div class="res-card"><div class="rcard-lbl">Debe sin conciliar (todos)</div><div class="res-val">' + fmt(tot) + '</div></div>'
+    + '<div class="res-card"><div class="rcard-lbl">Saldo en Chess (todos)</div><div class="res-val">' + fmt(filas.reduce(function (s, f) { return s + f.e.saldoChess; }, 0)) + '</div></div>'
     + '<div class="res-card"><div class="rcard-lbl">Repartidores con pendientes</div><div class="res-val">' + filas.filter(function (f) { return f.e.pend.length; }).length + ' de ' + filas.length + '</div></div>'
     + '</div><div class="grid">';
   filas.forEach(function (f) {
@@ -361,7 +366,7 @@ function renderLista() {
         + (e.aFavor < 0 ? '<span class="pill pill-verde">sin asignar ' + fmt(-e.aFavor) + '</span>' : '')
         + '</div>';
     }
-    h += '</div>';
+    h += '<div class="rcard-chess"><span>Saldo en Chess</span><b>' + fmt(e.saldoChess) + '</b></div></div>';
   });
   h += '</div>';
   document.getElementById('vista').innerHTML = h;
