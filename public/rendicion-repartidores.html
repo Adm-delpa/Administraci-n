@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rendición repartidores — Del Palacio S.A.</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F0EEEb;color:#18181A;min-height:100vh;font-size:14px;padding-bottom:90px}
+
+.topbar{background:#0D4FA0;padding:.75rem 2rem;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.topbar-logo{width:34px;height:34px;background:rgba(255,255,255,.15);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+.topbar-empresa{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.topbar-titulo{font-size:15px;font-weight:700;color:#fff}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.user-chip{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:4px 12px;font-size:12px;color:rgba(255,255,255,.8);font-weight:500}
+.user-avatar{width:22px;height:22px;background:rgba(255,255,255,.2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff}
+.logout-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.7);padding:5px 12px;border-radius:6px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.logout-btn:hover{background:rgba(255,255,255,.15);color:#fff}
+
+.page{max-width:1150px;margin:0 auto;padding:2rem 1rem}
+.breadcrumb{display:flex;align-items:center;gap:6px;font-size:12px;color:#9896A0;margin-bottom:1.5rem;font-weight:500;flex-wrap:wrap}
+.breadcrumb a{color:#1E6FD9;text-decoration:none;font-weight:600}
+.breadcrumb-sep{color:#DDDBD6}
+
+.page-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem;gap:1rem;flex-wrap:wrap}
+.page-title{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.page-sub{font-size:13px;color:#9896A0;font-weight:500;margin-top:.25rem}
+.btn{border:1px solid #DDDBD6;background:#fff;color:#18181A;border-radius:8px;padding:8px 14px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#0D4FA0;color:#0D4FA0}
+.btn:disabled{opacity:.5;cursor:default}
+.btn-pri{background:#E8730C;border-color:#E8730C;color:#fff}
+.btn-pri:hover{background:#CC6309;border-color:#CC6309;color:#fff}
+.btn-ok{background:#0F8A5F;border-color:#0F8A5F;color:#fff}
+.btn-ok:hover{background:#0B6E4B;border-color:#0B6E4B;color:#fff}
+.btn-link{background:none;border:none;color:#1E6FD9;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:2px 4px}
+.btn-link:hover{text-decoration:underline}
+
+/* Tarjetas de repartidores */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.rcard{background:#fff;border:1px solid #DDDBD6;border-left:4px solid #DDDBD6;border-radius:12px;padding:1.1rem 1.2rem;cursor:pointer;transition:all .15s}
+.rcard:hover{box-shadow:0 4px 18px rgba(0,0,0,.08);transform:translateY(-1px)}
+.rcard.alerta{border-left-color:#DC2626}
+.rcard.atencion{border-left-color:#E8730C}
+.rcard.aldia{border-left-color:#0F8A5F}
+.rcard-nom{font-size:14px;font-weight:700;line-height:1.25}
+.rcard-cod{font-size:11px;color:#9896A0;font-weight:600;margin-top:2px}
+.rcard-monto{font-size:22px;font-weight:700;margin-top:.8rem;font-variant-numeric:tabular-nums}
+.rcard-lbl{font-size:11px;color:#9896A0;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.rcard-pie{font-size:12px;color:#6B6876;margin-top:.6rem;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:#F2F1EE;color:#6B6876;white-space:nowrap}
+.pill-rojo{background:#FEE2E2;color:#B91C1C}
+.pill-nar{background:#FFEDD5;color:#C2410C}
+.pill-verde{background:#D4F2E8;color:#075C41}
+.pill-azul{background:#E0ECFB;color:#0D4FA0}
+
+/* Detalle */
+.det-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.det-nom{font-size:20px;font-weight:700}
+.resumen{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:1.25rem}
+.res-card{background:#fff;border:1px solid #DDDBD6;border-radius:10px;padding:.85rem 1rem}
+.res-val{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.75rem}
+.chip{border:1px solid #DDDBD6;background:#fff;border-radius:20px;padding:5px 12px;font-family:inherit;font-size:12px;font-weight:600;color:#6B6876;cursor:pointer}
+.chip.on{background:#18181A;border-color:#18181A;color:#fff}
+.seccion-tit{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9896A0;margin:1.5rem 0 .6rem}
+
+.tabla-wrap{background:#fff;border:1px solid #DDDBD6;border-radius:12px;overflow:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#9896A0;padding:9px 12px;border-bottom:1px solid #DDDBD6;text-align:left;white-space:nowrap;background:#FAFAF9}
+td{padding:9px 12px;border-bottom:1px solid #F0EEEb;font-size:13px;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr.sel td{background:#FFF4EA}
+tbody tr.clic{cursor:pointer}
+tbody tr.clic:hover td{background:#F8F9FC}
+tbody tr.sel:hover td{background:#FFEBD6}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.neg{color:#0F8A5F}
+.muted{color:#9896A0;font-size:12px}
+.tipo{font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;white-space:nowrap}
+.t-FALTANTE{background:#FEE2E2;color:#B91C1C}
+.t-SOBRANTE{background:#D4F2E8;color:#075C41}
+.t-ANTICIPO{background:#E0ECFB;color:#0D4FA0}
+.t-FACPRES{background:#FEF3C7;color:#92400E}
+.t-DEVPRES{background:#EDE9FE;color:#5B21B6}
+.t-DIF{background:#FFEDD5;color:#C2410C}
+.t-OTRO{background:#F2F1EE;color:#6B6876}
+.nuevo{font-size:10px;font-weight:700;color:#E8730C;margin-left:6px}
+.vacio{text-align:center;padding:2.5rem 1rem;color:#9896A0;font-size:13px}
+.grupo-det{font-size:12px;color:#6B6876;margin-top:3px;line-height:1.5}
+
+/* Barra de acción */
+.barra{position:fixed;left:0;right:0;bottom:0;background:#18181A;color:#fff;padding:.8rem 1rem;display:none;z-index:50;box-shadow:0 -6px 24px rgba(0,0,0,.18)}
+.barra.on{display:block}
+.barra-in{max-width:1150px;margin:0 auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.barra-info{font-size:13px;flex:1;min-width:200px}
+.barra-suma{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.barra input{padding:8px 10px;border-radius:7px;border:1px solid #444;background:#2A2A2D;color:#fff;font-family:inherit;font-size:13px;width:220px;max-width:100%}
+.barra .btn{border-color:#444;background:#2A2A2D;color:#fff}
+.barra .btn-pri{background:#E8730C;border-color:#E8730C}
+.barra .btn-ok{background:#0F8A5F;border-color:#0F8A5F}
+
+details.res{background:#fff;border:1px solid #DDDBD6;border-radius:12px;margin-top:.5rem}
+details.res summary{padding:.8rem 1rem;cursor:pointer;font-size:13px;font-weight:600;color:#6B6876}
+details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0 0 12px 12px}
+
+.toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#18181A;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:600;z-index:100;display:none}
+
+@media (max-width:640px){
+  .topbar{padding:.7rem 1rem}
+  .user-chip{display:none}
+  .page{padding:1.25rem .9rem}
+  .col-num,.col-dias{display:none}
+  td,th{padding:8px 8px}
+  .barra input{width:100%}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="topbar-logo">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+    </div>
+    <div>
+      <div class="topbar-empresa">Distribuidora del Palacio S.A.</div>
+      <div class="topbar-titulo">Rendición repartidores</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="user-chip">
+      <div class="user-avatar" id="user-avatar">?</div>
+      <span id="user-nombre">—</span>
+    </div>
+    <button class="logout-btn" onclick="if(confirm('¿Cerrar sesión?')){sessionStorage.clear();window.location.href='/'}">Salir</button>
+  </div>
+</div>
+
+<div class="page">
+  <div class="breadcrumb">
+    <a href="/panel">Panel</a><span class="breadcrumb-sep">›</span>
+    <a href="/administracion">Administración</a><span class="breadcrumb-sep">›</span>
+    <span id="bc-actual">Rendición repartidores</span>
+  </div>
+
+  <div class="page-head">
+    <div>
+      <div class="page-title" id="titulo">Rendición repartidores</div>
+      <div class="page-sub" id="sub-sync">Cargando…</div>
+    </div>
+    <button class="btn" id="btn-actualizar" onclick="actualizarChess()">↻ Actualizar desde Chess</button>
+  </div>
+
+  <div id="vista"></div>
+</div>
+
+<div class="barra" id="barra">
+  <div class="barra-in">
+    <div class="barra-info">
+      <div id="barra-cant">0 seleccionados</div>
+      <div class="barra-suma" id="barra-suma">$ 0,00</div>
+    </div>
+    <input id="barra-nota" placeholder="Nota (opcional)">
+    <button class="btn btn-pri" id="btn-conciliar" onclick="accion('conciliar')">Conciliar</button>
+    <button class="btn btn-ok" onclick="accion('ok')">Está ok</button>
+    <button class="btn" onclick="limpiarSel()">Cancelar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var USER = JSON.parse(sessionStorage.getItem('user') || 'null');
+if (!USER) { window.location.href = '/'; }
+var ROL = USER.rol === 'admin' ? 'admin' : (USER.modulos ? USER.modulos['rendicion-repartidores'] : 'vista');
+if (!ROL) { window.location.href = '/panel'; }
+var PUEDE = ROL === 'admin';
+document.getElementById('user-nombre').textContent = USER.nombre || USER.username;
+document.getElementById('user-avatar').textContent = (USER.nombre || USER.username).charAt(0).toUpperCase();
+
+var D = { lista: [], comprobantes: {}, conciliacion: { items: {}, grupos: {} }, sync: null };
+var SEL = {};          // key -> true (comprobantes o 'g:<id>')
+var FILTRO = 'todos';
+var MIN_PRIMERA = '';  // primera carga: para no marcar todo como "nuevo"
+
+function fmt(n) { return '$ ' + (Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function fFecha(s) { if (!s) return '—'; var p = s.slice(0, 10).split('-'); return p[2] + '/' + p[1] + '/' + p[0].slice(2); }
+function fHora(iso) { var d = new Date(iso); return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); }
+function dias(s) { if (!s) return 0; var hoy = new Date(); hoy.setHours(0, 0, 0, 0); return Math.max(0, Math.round((hoy - new Date(s + 'T00:00:00')) / 86400000)); }
+function r2(n) { return Math.round(n * 100) / 100; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function toast(m) { var t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(function () { t.style.display = 'none'; }, 2600); }
+function claseTipo(t) {
+  if (t === 'FALTANTE' || t === 'SOBRANTE' || t === 'ANTICIPO') return 't-' + t;
+  if (t === 'FAC.PRES') return 't-FACPRES';
+  if (t === 'DEV.PRES') return 't-DEVPRES';
+  return 't-OTRO';
+}
+
+// ── Cálculo del estado de cada repartidor ──
+function monto(c) { return c.enChess ? c.saldo : c.importe; }
+
+function estadoRepartidor(cod) {
+  var comps = Object.values(D.comprobantes).filter(function (c) { return c.cliente === cod; });
+  var items = D.conciliacion.items || {}, grupos = D.conciliacion.grupos || {};
+  var pend = [], resueltosOk = [], canceladosChess = [], gruposRep = [];
+  comps.forEach(function (c) {
+    var it = items[c.key];
+    if (it && it.estado === 'ok') resueltosOk.push(c);
+    else if (it && it.estado === 'grupo') { /* va por grupo */ }
+    else if (!c.enChess) canceladosChess.push(c);
+    else pend.push({ tipoFila: 'c', key: c.key, c: c, fecha: c.fecha, monto: monto(c) });
+  });
+  Object.values(grupos).forEach(function (g) {
+    var cs = g.keys.map(function (k) { return D.comprobantes[k]; }).filter(Boolean);
+    if (!cs.length || cs[0].cliente !== cod) return;
+    var dif = r2(cs.reduce(function (s, c) { return s + monto(c); }, 0));
+    var fecha = cs.map(function (c) { return c.fecha; }).sort().pop();
+    var obj = { g: g, cs: cs, dif: dif, fecha: fecha };
+    gruposRep.push(obj);
+    if (Math.abs(dif) >= 0.01 && !g.diferenciaOk) pend.push({ tipoFila: 'g', key: 'g:' + g.id, grupo: obj, fecha: fecha, monto: dif });
+  });
+  pend.sort(function (a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); });
+  var faltantes = pend.filter(function (p) { return p.monto > 0; });
+  return {
+    pend: pend,
+    debe: r2(faltantes.reduce(function (s, p) { return s + p.monto; }, 0)),
+    aFavor: r2(pend.filter(function (p) { return p.monto < 0; }).reduce(function (s, p) { return s + p.monto; }, 0)),
+    masViejo: faltantes.length ? dias(faltantes[0].fecha) : 0,
+    saldoChess: r2(comps.filter(function (c) { return c.enChess; }).reduce(function (s, c) { return s + c.saldo; }, 0)),
+    resueltosOk: resueltosOk, canceladosChess: canceladosChess, grupos: gruposRep,
+    nuevos: pend.filter(function (p) { return p.tipoFila === 'c' && esNuevo(p.c); }).length
+  };
+}
+function esNuevo(c) { return c.primeraVez && c.primeraVez > MIN_PRIMERA && (Date.now() - new Date(c.primeraVez)) < 36 * 3600000; }
+
+// ── Carga ──
+async function cargar() {
+  try {
+    var r = await fetch('/api/repartidores');
+    if (!r.ok) throw new Error();
+    D = await r.json();
+    D.conciliacion = D.conciliacion || { items: {}, grupos: {} };
+    var ps = Object.values(D.comprobantes).map(function (c) { return c.primeraVez || ''; }).filter(Boolean).sort();
+    MIN_PRIMERA = ps[0] ? new Date(new Date(ps[0]).getTime() + 3600000).toISOString() : '';
+    document.getElementById('sub-sync').textContent = D.sync
+      ? 'Datos de Chess al ' + fHora(D.sync.fecha) + ' · se actualiza solo cada hora de 7 a 19'
+      : 'Todavía no hay datos de Chess. Tocá "Actualizar desde Chess".';
+    render();
+  } catch (e) {
+    document.getElementById('vista').innerHTML = '<div class="vacio">No se pudieron cargar los datos.</div>';
+  }
+}
+
+async function actualizarChess() {
+  var b = document.getElementById('btn-actualizar');
+  b.disabled = true; b.textContent = 'Actualizando…';
+  try {
+    var r = await fetch('/api/repartidores/actualizar', { method: 'POST' });
+    var j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'Error');
+    toast(j.nuevos ? j.nuevos + ' comprobantes nuevos' : 'Sin comprobantes nuevos');
+    await cargar();
+  } catch (e) { toast('No se pudo actualizar: ' + e.message); }
+  b.disabled = false; b.textContent = '↻ Actualizar desde Chess';
+}
+
+function actual() { return decodeURIComponent((location.hash || '').slice(1)); }
+window.addEventListener('hashchange', function () { SEL = {}; FILTRO = 'todos'; render(); window.scrollTo(0, 0); });
+
+function render() {
+  var cod = actual();
+  var rep = D.lista.find(function (r) { return String(r.codigo) === cod; });
+  if (rep) renderDetalle(rep); else renderLista();
+  actualizarBarra();
+}
+
+// ── Vista 1: todos los repartidores ──
+function renderLista() {
+  document.getElementById('titulo').textContent = 'Rendición repartidores';
+  document.getElementById('bc-actual').innerHTML = 'Rendición repartidores';
+  var filas = D.lista.map(function (r) { return { r: r, e: estadoRepartidor(String(r.codigo)) }; });
+  filas.sort(function (a, b) { return (b.e.masViejo > 7) - (a.e.masViejo > 7) || b.e.debe - a.e.debe; });
+  var tot = filas.reduce(function (s, f) { return s + f.e.debe; }, 0);
+  var h = '<div class="resumen">'
+    + '<div class="res-card"><div class="rcard-lbl">Debe sin conciliar (todos)</div><div class="res-val">' + fmt(tot) + '</div></div>'
+    + '<div class="res-card"><div class="rcard-lbl">Repartidores con pendientes</div><div class="res-val">' + filas.filter(function (f) { return f.e.pend.length; }).length + ' de ' + filas.length + '</div></div>'
+    + '</div><div class="grid">';
+  filas.forEach(function (f) {
+    var e = f.e, cl = !e.pend.length ? 'aldia' : (e.masViejo > 7 ? 'alerta' : (e.debe > 0 ? 'atencion' : ''));
+    h += '<div class="rcard ' + cl + '" onclick="location.hash=\'' + f.r.codigo + '\'">'
+      + '<div class="rcard-nom">' + esc(f.r.nombre) + '</div><div class="rcard-cod">Cliente ' + esc(f.r.codigo) + '</div>';
+    if (!e.pend.length) {
+      h += '<div class="rcard-monto" style="color:#0F8A5F">✓ Al día</div><div class="rcard-pie"><span class="muted">Nada pendiente de conciliar</span></div>';
+    } else {
+      h += '<div class="rcard-monto">' + fmt(e.debe) + '</div><div class="rcard-lbl">debe sin conciliar</div>'
+        + '<div class="rcard-pie"><span class="pill">' + e.pend.length + ' pendiente' + (e.pend.length > 1 ? 's' : '') + '</span>'
+        + (e.debe > 0 ? '<span class="pill ' + (e.masViejo > 7 ? 'pill-rojo' : 'pill-nar') + '">más viejo: ' + (e.masViejo === 0 ? 'hoy' : e.masViejo + ' día' + (e.masViejo > 1 ? 's' : '')) + '</span>' : '')
+        + (e.nuevos ? '<span class="pill pill-azul">' + e.nuevos + ' nuevo' + (e.nuevos > 1 ? 's' : '') + '</span>' : '')
+        + (e.aFavor < 0 ? '<span class="pill pill-verde">sin asignar ' + fmt(-e.aFavor) + '</span>' : '')
+        + '</div>';
+    }
+    h += '</div>';
+  });
+  h += '</div>';
+  document.getElementById('vista').innerHTML = h;
+}
+
+// ── Vista 2: un repartidor ──
+var FILTROS = [
+  ['todos', 'Todos'], ['FALTANTE', 'Faltantes'], ['SOBRANTE', 'Sobrantes'], ['ANTICIPO', 'Anticipos'],
+  ['PRES', 'Presupuestos'], ['DIF', 'Diferencias'], ['OTRO', 'Otros']
+];
+function pasaFiltro(p) {
+  if (FILTRO === 'todos') return true;
+  if (p.tipoFila === 'g') return FILTRO === 'DIF';
+  var t = p.c.tipo;
+  if (FILTRO === 'PRES') return t === 'FAC.PRES' || t === 'DEV.PRES';
+  if (FILTRO === 'OTRO') return ['FALTANTE', 'SOBRANTE', 'ANTICIPO', 'FAC.PRES', 'DEV.PRES'].indexOf(t) < 0;
+  return t === FILTRO;
+}
+
+function renderDetalle(rep) {
+  var cod = String(rep.codigo), e = estadoRepartidor(cod);
+  document.getElementById('titulo').textContent = rep.nombre;
+  document.getElementById('bc-actual').innerHTML = '<a href="#">Rendición repartidores</a><span class="breadcrumb-sep"> › </span>' + esc(rep.nombre);
+
+  var h = '<div style="margin-bottom:1rem"><button class="btn-link" onclick="location.hash=\'\'">← Todos los repartidores</button> <span class="muted">· Cliente ' + esc(cod) + '</span></div>'
+    + '<div class="resumen">'
+    + '<div class="res-card"><div class="rcard-lbl">Debe sin conciliar</div><div class="res-val" style="color:' + (e.debe > 0 ? '#B91C1C' : '#0F8A5F') + '">' + fmt(e.debe) + '</div></div>'
+    + '<div class="res-card"><div class="rcard-lbl">Anticipos / a favor sin asignar</div><div class="res-val neg">' + fmt(-e.aFavor) + '</div></div>'
+    + '<div class="res-card"><div class="rcard-lbl">Saldo en Chess</div><div class="res-val">' + fmt(e.saldoChess) + '</div></div>'
+    + '</div>';
+
+  h += '<div class="seccion-tit">Pendientes de conciliar</div>';
+  var conteo = {};
+  e.pend.forEach(function (p) { FILTROS.forEach(function (f) { var old = FILTRO; FILTRO = f[0]; if (pasaFiltro(p)) conteo[f[0]] = (conteo[f[0]] || 0) + 1; FILTRO = old; }); });
+  h += '<div class="filtros">' + FILTROS.filter(function (f) { return f[0] === 'todos' || conteo[f[0]]; }).map(function (f) {
+    return '<button class="chip' + (FILTRO === f[0] ? ' on' : '') + '" onclick="FILTRO=\'' + f[0] + '\';render()">' + f[1] + ' <span style="opacity:.6">' + (conteo[f[0]] || 0) + '</span></button>';
+  }).join('') + '</div>';
+
+  var vis = e.pend.filter(pasaFiltro);
+  if (!e.pend.length) {
+    h += '<div class="tabla-wrap"><div class="vacio">✓ No tiene nada pendiente de conciliar.</div></div>';
+  } else if (!vis.length) {
+    h += '<div class="tabla-wrap"><div class="vacio">Nada en este filtro.</div></div>';
+  } else {
+    h += '<div class="tabla-wrap"><table><thead><tr>' + (PUEDE ? '<th style="width:34px"></th>' : '')
+      + '<th>Fecha</th><th>Comprobante</th><th class="col-num">Número</th><th class="num">Importe</th><th class="num col-dias">Días</th></tr></thead><tbody>';
+    vis.forEach(function (p) {
+      var sel = !!SEL[p.key];
+      var attrs = PUEDE ? ' class="clic' + (sel ? ' sel' : '') + '" onclick="toggle(\'' + p.key.replace(/'/g, "\\'") + '\')"' : '';
+      if (p.tipoFila === 'c') {
+        var c = p.c;
+        h += '<tr' + attrs + '>' + (PUEDE ? '<td><input type="checkbox"' + (sel ? ' checked' : '') + ' onclick="event.stopPropagation();toggle(\'' + c.key.replace(/'/g, "\\'") + '\')"></td>' : '')
+          + '<td>' + fFecha(c.fecha) + (esNuevo(c) ? '<span class="nuevo">NUEVO</span>' : '') + '</td>'
+          + '<td><span class="tipo ' + claseTipo(c.tipo) + '">' + esc(c.tipo) + '</span></td>'
+          + '<td class="col-num muted">' + esc(c.numero) + '</td>'
+          + '<td class="num' + (c.saldo < 0 ? ' neg' : '') + '">' + fmt(c.saldo)
+          + (Math.abs(c.saldo - c.importe) >= 0.01 ? '<div class="muted">de ' + fmt(c.importe) + '</div>' : '') + '</td>'
+          + '<td class="num col-dias muted">' + dias(c.fecha) + '</td></tr>';
+      } else {
+        var g = p.grupo;
+        h += '<tr' + attrs + '>' + (PUEDE ? '<td><input type="checkbox"' + (sel ? ' checked' : '') + ' onclick="event.stopPropagation();toggle(\'' + p.key + '\')"></td>' : '')
+          + '<td>' + fFecha(g.fecha) + '</td>'
+          + '<td colspan="2"><span class="tipo t-DIF">DIFERENCIA</span> <span class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</span>'
+          + '<div class="grupo-det">' + g.cs.map(function (c) { return esc(c.tipo) + ' ' + fFecha(c.fecha) + ' ' + fmt(monto(c)); }).join(' · ')
+          + (g.g.nota ? '<br><i>' + esc(g.g.nota) + '</i>' : '') + '</div></td>'
+          + '<td class="num' + (g.dif < 0 ? ' neg' : '') + '">' + fmt(g.dif) + '</td>'
+          + '<td class="num col-dias muted">' + dias(g.fecha) + '</td></tr>';
+      }
+    });
+    h += '</tbody></table></div>';
+    if (PUEDE) h += '<div class="muted" style="margin-top:.5rem">Tocá las filas para seleccionarlas. <b>Conciliar</b> junta un faltante con sus anticipos: si no da cero, la diferencia queda acá pendiente. <b>Está ok</b> lo da por bueno.</div>';
+  }
+
+  // Resueltos
+  var res = [];
+  e.grupos.forEach(function (g) {
+    res.push({ fecha: g.g.fecha, html: '<td>' + fFecha(g.g.fecha.slice(0, 10)) + '</td><td><span class="tipo t-ANTICIPO">CONCILIADO</span>'
+      + '<div class="grupo-det">' + g.cs.map(function (c) { return esc(c.tipo) + ' ' + fFecha(c.fecha) + ' ' + fmt(monto(c)); }).join(' · ')
+      + (g.g.nota ? '<br><i>' + esc(g.g.nota) + '</i>' : '') + (g.g.diferenciaOk ? '<br>Diferencia marcada ok' + (g.g.notaOk ? ': <i>' + esc(g.g.notaOk) + '</i>' : '') : '') + '</div></td>'
+      + '<td class="num">' + (Math.abs(g.dif) < 0.01 ? '<span class="pill pill-verde">da cero</span>' : 'dif. ' + fmt(g.dif)) + '</td>'
+      + '<td class="muted">' + esc(g.g.usuario || '') + '</td>'
+      + '<td>' + (PUEDE ? (g.g.diferenciaOk ? '<button class="btn-link" onclick="deshacer(\'g:' + g.g.id + '\',true)">Reabrir diferencia</button>' : '')
+        + '<button class="btn-link" onclick="deshacer(\'g:' + g.g.id + '\')">Deshacer</button>' : '') + '</td>' });
+  });
+  e.resueltosOk.forEach(function (c) {
+    var it = D.conciliacion.items[c.key];
+    res.push({ fecha: it.fecha, html: '<td>' + fFecha(it.fecha.slice(0, 10)) + '</td><td><span class="tipo t-SOBRANTE">OK</span> ' + esc(c.tipo) + ' ' + fFecha(c.fecha)
+      + (it.nota ? '<div class="grupo-det"><i>' + esc(it.nota) + '</i></div>' : '') + '</td>'
+      + '<td class="num">' + fmt(monto(c)) + '</td><td class="muted">' + esc(it.usuario || '') + '</td>'
+      + '<td>' + (PUEDE ? '<button class="btn-link" onclick="deshacer(\'' + c.key.replace(/'/g, "\\'") + '\')">Deshacer</button>' : '') + '</td>' });
+  });
+  e.canceladosChess.forEach(function (c) {
+    res.push({ fecha: c.salioDeChess || '', html: '<td>' + fFecha((c.salioDeChess || '').slice(0, 10)) + '</td><td><span class="tipo t-OTRO">CANCELADO EN CHESS</span> ' + esc(c.tipo) + ' ' + fFecha(c.fecha) + '</td>'
+      + '<td class="num">' + fmt(c.importe) + '</td><td class="muted">Chess</td><td></td>' });
+  });
+  res.sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
+  h += '<details class="res"><summary>Ya conciliado / resuelto (' + res.length + ')</summary>'
+    + (res.length ? '<div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Detalle</th><th class="num">Importe</th><th>Usuario</th><th></th></tr></thead><tbody>'
+      + res.map(function (r) { return '<tr>' + r.html + '</tr>'; }).join('') + '</tbody></table></div>' : '<div class="vacio">Todavía nada.</div>')
+    + '</details>';
+
+  document.getElementById('vista').innerHTML = h;
+}
+
+// ── Selección y acciones ──
+function toggle(k) { if (SEL[k]) delete SEL[k]; else SEL[k] = true; render(); }
+function limpiarSel() { SEL = {}; document.getElementById('barra-nota').value = ''; render(); }
+function montoSel(k) {
+  if (k.indexOf('g:') === 0) {
+    var g = D.conciliacion.grupos[k.slice(2)];
+    return g ? g.keys.reduce(function (s, kk) { var c = D.comprobantes[kk]; return s + (c ? monto(c) : 0); }, 0) : 0;
+  }
+  var c = D.comprobantes[k]; return c ? monto(c) : 0;
+}
+function actualizarBarra() {
+  var ks = Object.keys(SEL), b = document.getElementById('barra');
+  if (!ks.length || !PUEDE) { b.classList.remove('on'); return; }
+  b.classList.add('on');
+  var suma = r2(ks.reduce(function (s, k) { return s + montoSel(k); }, 0));
+  document.getElementById('barra-cant').textContent = ks.length + ' seleccionado' + (ks.length > 1 ? 's' : '') + (ks.length > 1 ? (Math.abs(suma) < 0.01 ? ' · da cero ✓' : suma > 0 ? ' · le falta pagar' : ' · pagó de más') : '');
+  document.getElementById('barra-suma').textContent = fmt(suma);
+  document.getElementById('btn-conciliar').disabled = ks.length < 2;
+}
+
+async function enviar(body) {
+  body.username = USER.username; body.nombre = USER.nombre || null;
+  var r = await fetch('/api/repartidores/conciliacion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  var j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Error');
+  D.conciliacion = j.conciliacion;
+}
+
+async function accion(tipo) {
+  var ks = Object.keys(SEL);
+  if (!ks.length) return;
+  if (tipo === 'conciliar' && ks.length < 2) return;
+  var nota = document.getElementById('barra-nota').value.trim();
+  try {
+    await enviar({ accion: tipo, keys: ks, nota: nota });
+    var suma = r2(ks.reduce(function (s, k) { return s + montoSel(k); }, 0));
+    SEL = {}; document.getElementById('barra-nota').value = '';
+    toast(tipo === 'ok' ? 'Marcado como ok' : (Math.abs(suma) < 0.01 ? 'Conciliado, da cero' : 'Conciliado. Queda una diferencia de ' + fmt(suma)));
+    render();
+  } catch (e) { toast('No se pudo guardar: ' + e.message); }
+}
+
+async function deshacer(k, soloDiferencia) {
+  if (!confirm(soloDiferencia ? '¿Volver a dejar pendiente la diferencia?' : '¿Deshacer? Los comprobantes vuelven a pendientes.')) return;
+  try { await enviar({ accion: 'deshacer', keys: [k], soloDiferencia: !!soloDiferencia }); toast('Listo'); render(); }
+  catch (e) { toast('No se pudo deshacer: ' + e.message); }
+}
+
+if (!PUEDE) document.getElementById('btn-actualizar').style.display = 'none';
+cargar();
+</script>
+</body>
+</html>

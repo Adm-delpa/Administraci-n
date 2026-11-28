@@ -24,6 +24,7 @@ const ROUTE_LABELS = {
   'PUT /api/pendientes-acreditacion/:id/confirmar': { accion: 'pendiente_confirmado', label: (b,p) => `Confirmó pendiente #${p.id}` },
   'POST /api/chess/saldos':                     { accion: 'chess_cc_import',        label: () => `Importó saldos desde Chess ERP (cuentas corrientes)` },
   'POST /api/chess/sync':                       { accion: 'chess_import',           label: (b) => `Importó Chess ERP (${b.desde} al ${b.hasta})` },
+  'POST /api/repartidores/conciliacion':        { accion: 'repartidores_conciliacion', label: (b) => `Rendición repartidores: ${b.accion} (${(b.keys||[]).length} ítems)${b.nota ? ' — ' + b.nota : ''}` },
   'POST /api/tickets':                          { accion: 'ticket_creado',          label: (b) => `Creó ticket: ${b.titulo}` },
   'PUT /api/tickets/:id/proceso':               { accion: 'ticket_en_proceso',     label: (b,p) => `Pasó ticket #${p.id} a en proceso` },
   'POST /api/tickets/:id/notas':                { accion: 'ticket_nota',           label: (b,p) => `Nota en ticket #${p.id}: ${(b.texto||'').slice(0,80)}` },
@@ -2207,6 +2208,189 @@ app.get('/transporte', (req, res) => res.sendFile(path.join(__dirname, 'public',
 app.get('/presupuesto', (req, res) => res.sendFile(path.join(__dirname, 'public', 'presupuesto.html')));
 app.get('/asistencia', (req, res) => res.sendFile(path.join(__dirname, 'public', 'asistencia.html')));
 app.get('/bancos', (req, res) => res.sendFile(path.join(__dirname, 'public', 'bancos.html')));
+app.get('/rendicion-repartidores', (req, res) => res.sendFile(path.join(__dirname, 'public', 'rendicion-repartidores.html')));
+
+// ── RENDICIÓN DE REPARTIDORES ───────────────────────────────────────────────
+// Guarda los comprobantes de cada repartidor (cliente en Chess) en cada sync y
+// lleva la conciliación manual: marcar ok o agrupar faltantes con anticipos.
+// Chess sólo informa comprobantes con saldo abierto: si uno deja de venir, se
+// marca enChess=false (cancelado/imputado en Chess) pero no se borra.
+const REPARTIDORES_INICIALES = [
+  { codigo: '439', nombre: 'DIUBERTI JORGE RAFAEL' },
+  { codigo: '505', nombre: 'ANDREONE ALBERTO EZEQUIEL' },
+  { codigo: '492', nombre: 'COMAS MARCOS ISAIAS' },
+  { codigo: '577', nombre: 'PEREYRA ESTEBAN GABRIEL' },
+  { codigo: '570', nombre: 'QUIROGA DIEGO' },
+  { codigo: '357', nombre: 'ROMERO HECTOR OMAR' },
+  { codigo: '410', nombre: 'GAGO NUÑEZ JAVIER EMMANUEL' },
+  { codigo: '481', nombre: 'DIAZ ARIAS FABIO IDELFONZO' },
+  { codigo: '456', nombre: 'ACOSTA CARLOS MANUEL' },
+];
+
+async function repLeer(periodo, porDefecto) {
+  const r = await pool.query('SELECT datos FROM datos_modulos WHERE modulo=$1 AND periodo=$2', ['repartidores', periodo]);
+  return r.rows.length ? r.rows[0].datos : porDefecto;
+}
+async function repGuardar(periodo, datos) {
+  await pool.query(
+    `INSERT INTO datos_modulos (modulo, periodo, datos, updated_at) VALUES ($1, $2, $3, NOW())
+     ON CONFLICT (modulo, periodo) DO UPDATE SET datos = $3, updated_at = NOW()`,
+    ['repartidores', periodo, JSON.stringify(datos)]
+  );
+}
+async function repLista() {
+  const lista = await repLeer('lista', null);
+  if (lista) return lista;
+  await repGuardar('lista', REPARTIDORES_INICIALES);
+  return REPARTIDORES_INICIALES;
+}
+
+// rows = filas crudas del Excel "saldoTotalDeudores" con detalle (plDet=true)
+async function syncRepartidoresDesdeChess(rows) {
+  if (!rows || !rows.length || !('Cliente' in rows[0])) return null;
+  const lista = await repLista();
+  const codigos = new Set(lista.map(r => String(r.codigo)));
+  const comps = await repLeer('comprobantes', {});
+  const ahora = new Date().toISOString();
+  const txt = v => (v === 0 || v == null) ? '' : String(v).trim(); // el cron lee con defval 0
+  const num = v => typeof v === 'number' ? v : (parseFloat(String(v).replace(/[^\d.,-]/g, '').replace(',', '.')) || 0);
+  const fechaXl = v => (typeof v === 'number' && v > 40000) ? new Date(Math.round((v - 25569) * 86400 * 1000)).toISOString().slice(0, 10) : '';
+  const vistos = new Set();
+  let nuevos = 0;
+  for (const r of rows) {
+    const cli = txt(r['Cliente']).replace(/^0+/, '');
+    if (!codigos.has(cli)) continue;
+    const letra = txt(r['Letra']);
+    const key = [cli, txt(r['Comprobante']), letra, String(r['Serie'] || 0), String(r['Número'] || 0)].join('|');
+    vistos.add(key);
+    const prev = comps[key];
+    if (!prev) nuevos++;
+    comps[key] = {
+      key, cliente: cli,
+      tipo: txt(r['Descripción Comprobante']).toUpperCase(),
+      numero: (letra ? letra + ' ' : '') + String(r['Serie'] || 0).padStart(4, '0') + '-' + String(r['Número'] || 0).padStart(8, '0'),
+      fecha: fechaXl(r['Fecha']),
+      importe: Math.round(num(r['Importe Total']) * 100) / 100,
+      saldo: Math.round(num(r['Saldo']) * 100) / 100,
+      sucursal: txt(r['Descripción Sucursal']),
+      enChess: true,
+      primeraVez: prev ? prev.primeraVez : ahora,
+      ultimaVez: ahora,
+    };
+  }
+  for (const k of Object.keys(comps)) {
+    const c = comps[k];
+    if (codigos.has(c.cliente) && c.enChess && !vistos.has(k)) { c.enChess = false; c.salioDeChess = ahora; }
+  }
+  await repGuardar('comprobantes', comps);
+  await repGuardar('sync', { fecha: ahora, nuevos, total: vistos.size });
+  return { nuevos, total: vistos.size };
+}
+
+async function descargarFilasSaldosChess() {
+  const chessUser = process.env.CHESS_USER || 'aldana';
+  const chessPass = process.env.CHESS_PASS;
+  if (!chessPass) throw new Error('Credenciales Chess no configuradas (CHESS_PASS)');
+  const loginBody = querystring.stringify({ j_username: chessUser, j_password: chessPass });
+  const loginRes = await httpsRequest({
+    hostname: 'delpalacio.chesserp.com', path: '/AR459/static/auth/j_spring_security_check', method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(loginBody), 'Referer': 'https://delpalacio.chesserp.com/AR459/', 'Origin': 'https://delpalacio.chesserp.com' }
+  }, loginBody);
+  const cookies = (loginRes.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
+  if (!cookies.includes('JSESSIONID')) throw new Error('Login Chess fallido');
+  const dataRes = await httpsRequest({
+    hostname: 'delpalacio.chesserp.com',
+    path: '/AR459/web/api/saldoTotalDeudores/exportarExcel?pcEmp=0&pcSucur=1,%202&piLineaCredito=1&pdFecsal=null&pcDocs=-1&plactual=true&plDet=true&plApertura=false',
+    method: 'GET',
+    headers: { 'Cookie': cookies, 'Referer': 'https://delpalacio.chesserp.com/AR459/', 'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,*/*' },
+    binary: true
+  });
+  let meta;
+  try { meta = JSON.parse(dataRes.body.toString('utf8')); } catch (e) { throw new Error('Respuesta inesperada de Chess'); }
+  if (!meta.pcfile) throw new Error('Chess no devolvió el archivo');
+  const fileRes = await httpsRequest({
+    hostname: 'delpalacio.chesserp.com', path: '/AR459' + meta.pcfile, method: 'GET',
+    headers: { 'Cookie': cookies, 'Referer': 'https://delpalacio.chesserp.com/AR459/' }, binary: true
+  });
+  if (!fileRes.body || fileRes.body.length < 100) throw new Error('Excel vacío');
+  const wb = XLSX.read(fileRes.body, { type: 'buffer' });
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+}
+
+app.get('/api/repartidores', async (req, res) => {
+  try {
+    const [lista, comprobantes, conciliacion, sync] = await Promise.all([
+      repLista(), repLeer('comprobantes', {}), repLeer('conciliacion', { items: {}, grupos: {} }), repLeer('sync', null)
+    ]);
+    res.json({ lista, comprobantes, conciliacion, sync });
+  } catch (err) {
+    console.error('repartidores get:', err);
+    res.status(500).json({ error: 'Error al leer' });
+  }
+});
+
+app.post('/api/repartidores/actualizar', async (req, res) => {
+  try {
+    const rows = await descargarFilasSaldosChess();
+    const r = await syncRepartidoresDesdeChess(rows);
+    if (!r) return res.status(502).json({ error: 'Formato de Chess no reconocido' });
+    res.json({ ok: true, ...r });
+  } catch (err) {
+    console.error('repartidores actualizar:', err.message);
+    res.status(500).json({ error: err.message || 'Error al conectar con Chess' });
+  }
+});
+
+// Acciones: 'ok' marca comprobantes (o la diferencia de un grupo) como resueltos;
+// 'conciliar' agrupa comprobantes y/o grupos previos; 'deshacer' revierte.
+// Los grupos se seleccionan como 'g:<id>'.
+app.post('/api/repartidores/conciliacion', async (req, res) => {
+  const { accion, keys, nota, username, soloDiferencia } = req.body || {};
+  if (!accion || !Array.isArray(keys) || !keys.length) return res.status(400).json({ error: 'Faltan datos' });
+  try {
+    const conc = await repLeer('conciliacion', { items: {}, grupos: {} });
+    conc.items = conc.items || {}; conc.grupos = conc.grupos || {};
+    const ahora = new Date().toISOString();
+    const quien = username || '';
+    const gIds = keys.filter(k => k.startsWith('g:')).map(k => k.slice(2));
+    const cKeys = keys.filter(k => !k.startsWith('g:'));
+
+    if (accion === 'ok') {
+      for (const k of cKeys) conc.items[k] = { estado: 'ok', nota: nota || '', usuario: quien, fecha: ahora };
+      for (const g of gIds) if (conc.grupos[g]) Object.assign(conc.grupos[g], { diferenciaOk: true, notaOk: nota || '', usuarioOk: quien, fechaOk: ahora });
+    } else if (accion === 'conciliar') {
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      let todas = [...cKeys];
+      const notas = [];
+      for (const g of gIds) {
+        const prev = conc.grupos[g];
+        if (!prev) continue;
+        todas = todas.concat(prev.keys);
+        if (prev.nota) notas.push(prev.nota);
+        delete conc.grupos[g];
+      }
+      if (nota) notas.push(nota);
+      conc.grupos[id] = { id, keys: todas, nota: notas.join(' · '), usuario: quien, fecha: ahora };
+      for (const k of todas) conc.items[k] = { estado: 'grupo', grupo: id, usuario: quien, fecha: ahora };
+    } else if (accion === 'deshacer') {
+      for (const k of cKeys) delete conc.items[k];
+      for (const g of gIds) {
+        const prev = conc.grupos[g];
+        if (!prev) continue;
+        if (soloDiferencia) { delete prev.diferenciaOk; delete prev.notaOk; delete prev.usuarioOk; delete prev.fechaOk; continue; }
+        for (const k of prev.keys) if (conc.items[k] && conc.items[k].grupo === g) delete conc.items[k];
+        delete conc.grupos[g];
+      }
+    } else {
+      return res.status(400).json({ error: 'Acción desconocida' });
+    }
+    await repGuardar('conciliacion', conc);
+    res.json({ ok: true, conciliacion: conc });
+  } catch (err) {
+    console.error('repartidores conciliacion:', err);
+    res.status(500).json({ error: 'Error al guardar' });
+  }
+});
 
 // ── AUTO-SYNC CHESS CC (cron cada hora de 7 a 19 hs Argentina) ──────────────
 async function autoSyncChessCC() {
@@ -2257,6 +2441,11 @@ async function autoSyncChessCC() {
     const wb = XLSX.read(fileRes.body, { type: 'buffer' });
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: 0 });
     if (!rows.length) { console.log('[chess-cron] Sin filas'); return; }
+
+    try {
+      const rep = await syncRepartidoresDesdeChess(rows);
+      if (rep) console.log('[chess-cron] Repartidores: ' + rep.total + ' comprobantes (' + rep.nuevos + ' nuevos)');
+    } catch(e) { console.error('[chess-cron] Error repartidores:', e.message); }
 
     const res = processChessRows(rows);
     if (!res) { console.log('[chess-cron] Formato no reconocido'); return; }
