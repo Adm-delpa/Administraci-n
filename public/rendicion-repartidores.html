@@ -149,14 +149,17 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
 .rs-tabla-box td{font-size:12.5px;font-weight:600}
 .rs-box-total td{border-bottom:none;border-top:1.5px solid #18181A;font-size:14px;font-weight:800;padding-top:6px}
 @media (max-width:760px){ .rs-grid{grid-template-columns:1fr;gap:1rem} .rs-hoja{padding:1rem} .rs-rep{gap:1.5rem} }
-@page{size:A4;margin:14mm}
+/* El margen va dentro de la hoja (padding) para que salga igual aunque en el diálogo elijan "Márgenes: ninguno" */
+@page{size:A4;margin:0}
 @media print{
   body{background:#fff;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .topbar,.breadcrumb,.page-head,.no-print,.barra,.toast,.modal-bg{display:none!important}
   .page{padding:0;max-width:none}
-  .rs-hoja{border:none;padding:0;border-radius:0;max-width:none}
-  .rs-grid{grid-template-columns:1fr 1fr}
-  .rs-tabla td{font-size:11px}
+  .rs-hoja{border:none;padding:18mm 20mm;border-radius:0;max-width:none;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .rs-grid{grid-template-columns:1fr 1fr;gap:9mm}
+  .rs-tabla td{font-size:10px;padding:3px 2px}
+  .rs-etq{font-size:9px!important;padding-left:5px!important}
+  .rs-tabla-box td{font-size:11px}
 }
 .toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#18181A;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:600;z-index:100;display:none}
 
