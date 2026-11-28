@@ -165,7 +165,7 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
     </div>
     <input id="barra-nota" placeholder="Nota (opcional)">
     <button class="btn btn-pri" id="btn-conciliar" onclick="accion('conciliar')">Conciliar</button>
-    <button class="btn btn-ok" onclick="accion('ok')">Está ok</button>
+    <button class="btn btn-ok" id="btn-ok" onclick="accion('ok')">Está ok</button>
     <button class="btn" onclick="limpiarSel()">Cancelar</button>
   </div>
 </div>
@@ -431,8 +431,9 @@ function actualizarBarra() {
 async function enviar(body) {
   body.username = USER.username; body.nombre = USER.nombre || null;
   var r = await fetch('/api/repartidores/conciliacion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  var j = await r.json();
-  if (!r.ok) throw new Error(j.error || 'Error');
+  var txt = await r.text(), j = null;
+  try { j = JSON.parse(txt); } catch (e) { }
+  if (!r.ok || !j || !j.conciliacion) throw new Error((j && j.error) || ('El servidor respondió ' + r.status + (txt ? ': ' + txt.slice(0, 150) : '')));
   D.conciliacion = j.conciliacion;
 }
 
@@ -440,21 +441,37 @@ async function accion(tipo) {
   var ks = Object.keys(SEL);
   if (!ks.length) return;
   if (tipo === 'conciliar' && ks.length < 2) return;
+  if (GUARDANDO) return;
   var nota = document.getElementById('barra-nota').value.trim();
+  var suma = r2(ks.reduce(function (s, k) { return s + montoSel(k); }, 0));
+  setGuardando(true);
   try {
     await enviar({ accion: tipo, keys: ks, nota: nota });
-    var suma = r2(ks.reduce(function (s, k) { return s + montoSel(k); }, 0));
     SEL = {}; document.getElementById('barra-nota').value = '';
     toast(tipo === 'ok' ? 'Marcado como ok' : (Math.abs(suma) < 0.01 ? 'Conciliado, da cero' : 'Conciliado. Queda una diferencia de ' + fmt(suma)));
     render();
-  } catch (e) { toast('No se pudo guardar: ' + e.message); }
+    cargar(); // trae lo último del servidor (por si hay otra pestaña o usuario)
+  } catch (e) { alert('No se pudo guardar.\n\n' + e.message); }
+  setGuardando(false);
+}
+
+var GUARDANDO = false;
+function setGuardando(on) {
+  GUARDANDO = on;
+  document.querySelectorAll('.barra .btn').forEach(function (b) { b.disabled = on; });
+  document.getElementById('btn-ok').textContent = on ? 'Guardando…' : 'Está ok';
+  if (!on) actualizarBarra();
 }
 
 async function deshacer(k, soloDiferencia) {
   if (!confirm(soloDiferencia ? '¿Volver a dejar pendiente la diferencia?' : '¿Deshacer? Los comprobantes vuelven a pendientes.')) return;
-  try { await enviar({ accion: 'deshacer', keys: [k], soloDiferencia: !!soloDiferencia }); toast('Listo'); render(); }
-  catch (e) { toast('No se pudo deshacer: ' + e.message); }
+  try { await enviar({ accion: 'deshacer', keys: [k], soloDiferencia: !!soloDiferencia }); toast('Listo'); render(); cargar(); }
+  catch (e) { alert('No se pudo deshacer.\n\n' + e.message); }
 }
+
+// Si la pestaña quedó abierta, al volver a ella se recargan los datos
+document.addEventListener('visibilitychange', function () { if (!document.hidden && !Object.keys(SEL).length) cargar(); });
+window.addEventListener('error', function (ev) { toast('Error en la página: ' + (ev.message || '')); });
 
 if (!PUEDE) document.getElementById('btn-actualizar').style.display = 'none';
 cargar();
