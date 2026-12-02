@@ -2375,8 +2375,16 @@ app.post('/api/repartidores/conciliacion', async (req, res) => {
       conc.grupos[id] = { id, keys: todas, nota: notas.join(' · '), usuario: quien, fecha: ahora };
       // parcial: monto conciliado de lo seleccionado; el resto (suma - parcial) queda pendiente.
       // Al unir grupos que ya tenían parciales, se acumulan.
+      // La pantalla manda parcialTotal (ya descontado lo que Chess canceló) y base (suma de saldos
+      // al conciliar), para no volver a restar lo que Chess imputó después.
       const parcialNuevo = Math.round((Number(req.body.parcial) || 0) * 100) / 100;
-      if (parcialPrevio || parcialNuevo) conc.grupos[id].parcial = Math.round((parcialPrevio + parcialNuevo) * 100) / 100;
+      const parcialTotal = req.body.parcialTotal != null
+        ? Math.round((Number(req.body.parcialTotal) || 0) * 100) / 100
+        : Math.round((parcialPrevio + parcialNuevo) * 100) / 100;
+      if (parcialTotal) {
+        conc.grupos[id].parcial = parcialTotal;
+        if (req.body.base != null) conc.grupos[id].base = Math.round((Number(req.body.base) || 0) * 100) / 100;
+      }
       // cerrar: "ya no falta nada", la diferencia queda registrada en el grupo y no como pendiente
       if (req.body.cerrar) Object.assign(conc.grupos[id], { diferenciaOk: true, notaOk: '', usuarioOk: quien, fechaOk: ahora });
       for (const k of todas) conc.items[k] = { estado: 'grupo', grupo: id, usuario: quien, fecha: ahora };

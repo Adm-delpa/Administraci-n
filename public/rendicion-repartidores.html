@@ -316,11 +316,13 @@ function estadoRepartidor(cod) {
     if (!cs.length || cs[0].cliente !== cod) return;
     var dif = r2(cs.reduce(function (s, c) { return s + monto(c); }, 0));
     var fecha = cs.map(function (c) { return c.fecha; }).sort().pop();
-    // parcial: parte ya conciliada (va al descuento); lo pendiente es la suma menos esa parte
+    // parcial: parte ya conciliada (va al descuento); lo pendiente es la suma menos la parte
+    // conciliada que Chess todavía no canceló (ver parcialVigente)
     var parcial = Number(g.parcial) || 0;
-    var obj = { g: g, cs: cs, dif: dif, parcial: parcial, pendiente: r2(dif - parcial), fecha: fecha };
+    var obj = { g: g, cs: cs, dif: dif, parcial: parcial, pendiente: r2(dif - parcialVigente(g, cs)), fecha: fecha };
     gruposRep.push(obj);
-    if (Math.abs(obj.pendiente) >= 0.01 && !g.diferenciaOk) pend.push({ tipoFila: 'g', key: 'g:' + g.id, grupo: obj, fecha: fecha, monto: obj.pendiente });
+    var sigueEnChess = cs.some(function (c) { return c.enChess; });   // si Chess canceló todo, no queda pendiente
+    if (sigueEnChess && Math.abs(obj.pendiente) >= 0.01 && !g.diferenciaOk) pend.push({ tipoFila: 'g', key: 'g:' + g.id, grupo: obj, fecha: fecha, monto: obj.pendiente });
   });
   pend.sort(function (a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); });
   var faltantes = pend.filter(function (p) { return p.monto > 0; });
@@ -466,7 +468,7 @@ function renderDetalle(rep) {
         var g = p.grupo;
         h += '<tr' + attrs + '>' + (PUEDE ? '<td><input type="checkbox"' + (sel ? ' checked' : '') + ' onclick="event.stopPropagation();toggle(\'' + p.key + '\')"></td>' : '')
           + '<td>' + fFecha(g.fecha) + '</td>'
-          + '<td colspan="2">' + (g.parcial ? '<span class="tipo t-DIF">SALDO PENDIENTE</span> <span class="muted">conciliado ' + fmt(g.parcial) + ' de ' + fmt(g.dif) + '</span>'
+          + '<td colspan="2">' + (g.parcial ? '<span class="tipo t-DIF">SALDO PENDIENTE</span> <span class="muted">conciliado parcial ' + fmt(g.parcial) + '</span>'
             : '<span class="tipo t-DIF">DIFERENCIA</span> <span class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</span>') + btnNota(p.key)
           + '<div class="grupo-det">' + g.cs.map(detComp).join(' · ') + '</div>'
           + (g.g.nota ? '<div class="nota-txt">' + esc(g.g.nota) + '</div>' : '') + '</td>'
@@ -515,6 +517,32 @@ function renderDetalle(rep) {
   document.getElementById('vista').innerHTML = h;
 }
 
+// ── Conciliación parcial ──
+function csGrupo(g) { return g.keys.map(function (k) { return D.comprobantes[k]; }).filter(Boolean); }
+// Parte conciliada de un parcial que Chess todavía no canceló. Si después de conciliar el saldo
+// del comprobante bajó en Chess (se imputó el descuento), esa baja se toma como la parte
+// conciliada y no se vuelve a restar. base = suma de saldos al conciliar (si no se guardó, el importe).
+function parcialVigente(g, cs) {
+  var A = Number(g.parcial) || 0;
+  if (!A) return 0;
+  var base = g.base != null ? Number(g.base) : cs.reduce(function (s, c) { return s + (Number(c.importe) || 0); }, 0);
+  var actual = cs.reduce(function (s, c) { return s + monto(c); }, 0);
+  return r2(Math.max(0, A - Math.max(0, base - actual)));
+}
+// Para guardar al conciliar: parcial ya vigente de los grupos seleccionados y suma actual (base)
+function datosParcial(ks) {
+  var previo = 0, base = 0;
+  ks.forEach(function (k) {
+    if (k.indexOf('g:') === 0) {
+      var g = D.conciliacion.grupos[k.slice(2)]; if (!g) return;
+      var cs = csGrupo(g);
+      previo += parcialVigente(g, cs);
+      base += cs.reduce(function (s, c) { return s + monto(c); }, 0);
+    } else { var c = D.comprobantes[k]; if (c) base += monto(c); }
+  });
+  return { previo: r2(previo), base: r2(base) };
+}
+
 // ── Notas por comprobante (p. ej. de qué cliente es un faltante) ──
 function notaDe(k) { var n = (D.conciliacion.notas || {})[k]; return n ? n.texto : ''; }
 function detComp(c) { return esc(c.tipo) + ' ' + fFecha(c.fecha) + ' ' + fmt(monto(c)) + (notaDe(c.key) ? ' <i>(' + esc(notaDe(c.key)) + ')</i>' : ''); }
@@ -551,7 +579,7 @@ function armarResumen(cod) {
     var cs = g.keys.map(function (k) { return D.comprobantes[k]; }).filter(function (c) { return c && c.enChess && c.cliente === cod; });
     if (!cs.length) return;
     var S = r2(cs.reduce(function (s, c) { return s + c.saldo; }, 0));
-    var A = Number(g.parcial) || 0;
+    var A = parcialVigente(g, csGrupo(g));   // parte conciliada que todavía sigue en el saldo de Chess
     var P = (!g.diferenciaOk && Math.abs(S - A) >= 0.01) ? r2(S - A) : 0;   // lo pendiente del grupo
     var notaG = g.nota || cs.map(function (c) { return notaDe(c.key); }).filter(Boolean).join(' · ');
     if (cs.some(function (c) { return c.tipo === 'ANTICIPO'; })) {
@@ -676,7 +704,9 @@ function limpiarSel() { SEL = {}; document.getElementById('barra-nota').value = 
 function montoSel(k) {
   if (k.indexOf('g:') === 0) {
     var g = D.conciliacion.grupos[k.slice(2)];
-    return g ? g.keys.reduce(function (s, kk) { var c = D.comprobantes[kk]; return s + (c ? monto(c) : 0); }, 0) - (Number(g.parcial) || 0) : 0;
+    if (!g) return 0;
+    var cs = csGrupo(g);
+    return r2(cs.reduce(function (s, c) { return s + monto(c); }, 0) - parcialVigente(g, cs));
   }
   var c = D.comprobantes[k]; return c ? monto(c) : 0;
 }
@@ -714,7 +744,10 @@ async function accion(tipo) {
   }
   setGuardando(true);
   try {
-    await enviar({ accion: tipo, keys: ks, nota: nota, cerrar: cerrar });
+    var dp = datosParcial(ks);
+    await enviar(tipo === 'conciliar' && dp.previo
+      ? { accion: tipo, keys: ks, nota: nota, cerrar: cerrar, parcialTotal: dp.previo, base: dp.base }
+      : { accion: tipo, keys: ks, nota: nota, cerrar: cerrar });
     SEL = {}; document.getElementById('barra-nota').value = '';
     toast(tipo === 'ok' ? 'Marcado como ok'
       : Math.abs(suma) < 0.01 ? 'Conciliado, da cero'
@@ -776,7 +809,8 @@ async function conciliarParcial() {
   var nota = document.getElementById('barra-nota').value.trim();
   setGuardando(true);
   try {
-    await enviar({ accion: 'conciliar', keys: ks, nota: nota, parcial: a });
+    var dp = datosParcial(ks);
+    await enviar({ accion: 'conciliar', keys: ks, nota: nota, parcial: a, parcialTotal: r2(dp.previo + a), base: dp.base });
     SEL = {}; document.getElementById('barra-nota').value = '';
     toast('Conciliado ' + fmt(a) + '. Queda pendiente ' + fmt(r2(suma - a)));
     render();
