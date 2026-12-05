@@ -2491,11 +2491,20 @@ app.post('/api/repartidores/conciliacion', async (req, res) => {
       // Nota libre sobre un comprobante (o sobre un grupo 'g:<id>'); texto vacío la borra
       conc.notas = conc.notas || {};
       const texto = String(nota || '').trim().slice(0, 500);
+      // limpiarItems: la nota que se ve reemplaza a todas (la del grupo, las de sus comprobantes
+      // y la que se escribió al marcar ok); así borrarla la borra de verdad
+      const limpiar = !!req.body.limpiarItems;
       for (const k of cKeys) {
         if (texto) conc.notas[k] = { texto, usuario: quien, fecha: ahora };
         else delete conc.notas[k];
+        if (limpiar && conc.items[k]) conc.items[k].nota = '';
       }
-      for (const g of gIds) if (conc.grupos[g]) conc.grupos[g].nota = texto;
+      for (const g of gIds) {
+        const gr = conc.grupos[g];
+        if (!gr) continue;
+        gr.nota = texto;
+        if (limpiar) { for (const k of gr.keys) delete conc.notas[k]; gr.notaOk = ''; }
+      }
     } else if (accion === 'deshacer') {
       for (const k of cKeys) delete conc.items[k];
       for (const g of gIds) {

@@ -93,6 +93,8 @@ tbody tr.sel:hover td{background:#FFEBD6}
 .t-OTRO{background:#F2F1EE;color:#6B6876}
 .btn-nota{background:none;border:1px dashed #C9C7C2;border-radius:5px;font-family:inherit;font-size:11px;font-weight:600;color:#6B6876;padding:1px 7px;margin-left:8px;cursor:pointer;white-space:nowrap}
 .btn-nota:hover{border-color:#E8730C;color:#C2410C;border-style:solid}
+.nota-x{background:none;border:none;color:#9896A0;font-size:15px;line-height:1;cursor:pointer;padding:0 4px;margin-left:4px;vertical-align:middle}
+.nota-x:hover{color:#B91C1C}
 .cli-txt{font-size:12px;color:#18181A;margin-top:4px;padding-left:8px;border-left:2px solid #0D4FA0;line-height:1.5;white-space:normal}
 .mc-fila{display:grid;grid-template-columns:90px 1fr 130px 28px;gap:6px;align-items:center}
 .mc-fila input{padding:8px 9px;border:1.5px solid #DDDBD6;border-radius:7px;font-family:inherit;font-size:13px;outline:none;min-width:0}
@@ -481,7 +483,7 @@ function renderDetalle(rep) {
         h += '<tr' + attrs + '>' + (PUEDE ? '<td><input type="checkbox"' + (sel ? ' checked' : '') + ' onclick="event.stopPropagation();toggle(\'' + c.key.replace(/'/g, "\\'") + '\')"></td>' : '')
           + '<td>' + fFecha(c.fecha) + (esNuevo(c) ? '<span class="nuevo">NUEVO</span>' : '') + '</td>'
           + '<td><span class="tipo ' + claseTipo(c.tipo) + '">' + esc(c.tipo) + '</span>' + btnNota(c.key)
-          + (notaDe(c.key) ? '<div class="nota-txt">' + esc(notaDe(c.key)) + '</div>' : '') + '</td>'
+          + notaHtml(c.key) + '</td>'
           + '<td class="col-num muted">' + esc(c.numero) + '</td>'
           + '<td class="num' + (c.saldo < 0 ? ' neg' : '') + '">' + fmt(c.saldo)
           + (Math.abs(c.saldo - c.importe) >= 0.01 ? '<div class="muted">de ' + fmt(c.importe) + '</div>' : '') + '</td>'
@@ -495,7 +497,7 @@ function renderDetalle(rep) {
             : '<span class="tipo t-DIF">DIFERENCIA</span> <span class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</span>') + btnNota(p.key)
           + '<div class="grupo-det">' + g.cs.map(detComp).join(' · ') + '</div>'
           + (tieneClientes(g.g) ? '<div class="cli-txt">' + txtClientes(g.g, true) + '</div>' : '')
-          + (g.g.nota ? '<div class="nota-txt">' + esc(g.g.nota) + '</div>' : '') + '</td>'
+          + notaHtml(p.key) + '</td>'
           + '<td class="num' + (g.pendiente < 0 ? ' neg' : '') + '">' + fmt(g.pendiente) + '</td>'
           + '<td class="num col-dias muted">' + dias(g.fecha) + '</td></tr>';
       }
@@ -511,7 +513,7 @@ function renderDetalle(rep) {
       + btnNota('g:' + g.g.id)
       + '<div class="grupo-det">' + g.cs.map(detComp).join(' · ') + '</div>'
       + (tieneClientes(g.g) ? '<div class="cli-txt">' + txtClientes(g.g, false) + '</div>' : '')
-      + (g.g.nota ? '<div class="nota-txt">' + esc(g.g.nota) + '</div>' : '') + (g.g.notaOk ? '<div class="nota-txt">' + esc(g.g.notaOk) + '</div>' : '') + '</td>'
+      + notaHtml('g:' + g.g.id) + '</td>'
       + '<td class="num">' + (tieneClientes(g.g) ? '<span class="pill ' + (Math.abs(g.pendiente) < 0.01 ? 'pill-verde">clientes pagaron' : 'pill-nar">clientes deben') + '</span>'
           + '<div style="margin-top:3px">a cobrar ' + fmt(r2(g.dif - g.pendiente)) + '</div><div class="muted">clientes deben ' + fmt(g.pendiente) + '</div>'
         : g.parcial ? '<span class="pill ' + (Math.abs(g.pendiente) < 0.01 || g.g.diferenciaOk ? 'pill-verde">parcial cerrado' : 'pill-nar">parcial') + '</span>'
@@ -526,8 +528,7 @@ function renderDetalle(rep) {
   e.resueltosOk.forEach(function (c) {
     var it = D.conciliacion.items[c.key];
     res.push({ fecha: it.fecha, html: '<td>' + fFecha(it.fecha.slice(0, 10)) + '</td><td><span class="tipo t-SOBRANTE">OK</span> ' + esc(c.tipo) + ' ' + fFecha(c.fecha) + btnNota(c.key)
-      + (notaDe(c.key) ? '<div class="nota-txt">' + esc(notaDe(c.key)) + '</div>' : '')
-      + (it.nota ? '<div class="nota-txt">' + esc(it.nota) + '</div>' : '') + '</td>'
+      + notaHtml(c.key) + '</td>'
       + '<td class="num">' + fmt(monto(c)) + '</td><td class="muted">' + esc(it.usuario || '') + '</td>'
       + '<td>' + (PUEDE ? '<button class="btn-link" onclick="deshacer(\'' + c.key.replace(/'/g, "\\'") + '\')">Deshacer</button>' : '') + '</td>' });
   });
@@ -589,18 +590,44 @@ function datosParcial(ks) {
 
 // ── Notas por comprobante (p. ej. de qué cliente es un faltante) ──
 function notaDe(k) { var n = (D.conciliacion.notas || {})[k]; return n ? n.texto : ''; }
-function detComp(c) { return esc(c.tipo) + ' ' + fFecha(c.fecha) + ' ' + fmt(monto(c)) + (notaDe(c.key) ? ' <i>(' + esc(notaDe(c.key)) + ')</i>' : ''); }
+function detComp(c) { return esc(c.tipo) + ' ' + fFecha(c.fecha) + ' ' + fmt(monto(c)); }
+// La nota que se ve de un renglón: en una conciliación junta la del grupo, las de sus comprobantes
+// y la que se escribió al cerrarla; en un comprobante suelto, la suya y la que se puso al marcarlo ok
+function notaVisible(k) {
+  var partes = [];
+  if (k.indexOf('g:') === 0) {
+    var g = D.conciliacion.grupos[k.slice(2)] || {};
+    partes = [g.nota].concat((g.keys || []).map(notaDe), [g.notaOk]);
+  } else {
+    var it = (D.conciliacion.items || {})[k];
+    partes = [notaDe(k), it && it.estado === 'ok' ? it.nota : ''];
+  }
+  return partes.filter(function (t, i, a) { return t && a.indexOf(t) === i; }).join(' · ');
+}
+function notaHtml(k) {
+  var t = notaVisible(k);
+  if (!t) return '';
+  return '<div class="nota-txt">' + esc(t)
+    + (PUEDE ? ' <button class="nota-x" title="Borrar nota" onclick="event.stopPropagation();borrarNota(\'' + k.replace(/'/g, "\\'") + '\')">×</button>' : '') + '</div>';
+}
 function btnNota(k) {
   if (!PUEDE) return '';
-  var tiene = k.indexOf('g:') === 0 ? !!((D.conciliacion.grupos[k.slice(2)] || {}).nota) : !!notaDe(k);
+  var tiene = !!notaVisible(k);
   return '<button class="btn-nota" title="' + (tiene ? 'Editar nota' : 'Agregar nota') + '" onclick="event.stopPropagation();editarNota(\'' + k.replace(/'/g, "\\'") + '\')">' + (tiene ? '✎ nota' : '+ nota') + '</button>';
 }
+async function guardarNota(k, t) {
+  await enviar({ accion: 'nota', keys: [k], nota: t, limpiarItems: true });
+  toast(t.trim() ? 'Nota guardada' : 'Nota borrada'); render();
+}
 async function editarNota(k) {
-  var actual = k.indexOf('g:') === 0 ? ((D.conciliacion.grupos[k.slice(2)] || {}).nota || '') : notaDe(k);
+  var actual = notaVisible(k);
   var t = prompt('Nota (por ejemplo, de qué cliente es). Dejala vacía para borrarla:', actual);
   if (t === null || t.trim() === actual.trim()) return;
-  try { await enviar({ accion: 'nota', keys: [k], nota: t }); toast(t.trim() ? 'Nota guardada' : 'Nota borrada'); render(); }
-  catch (e) { alert('No se pudo guardar la nota.\n\n' + e.message); }
+  try { await guardarNota(k, t); } catch (e) { alert('No se pudo guardar la nota.\n\n' + e.message); }
+}
+async function borrarNota(k) {
+  if (!confirm('¿Borrar esta nota?\n\n' + notaVisible(k))) return;
+  try { await guardarNota(k, ''); } catch (e) { alert('No se pudo borrar la nota.\n\n' + e.message); }
 }
 
 // ── Resumen: composición del saldo en Chess, como la planilla de la usuaria ──
@@ -633,7 +660,7 @@ function armarResumen(cod) {
       A = parcialVigente(g, csGrupo(g));   // parte conciliada que todavía sigue en el saldo de Chess
       P = (!g.diferenciaOk && Math.abs(S - A) >= 0.01) ? r2(S - A) : 0;   // lo pendiente del grupo
     }
-    var notaG = g.nota || cs.map(function (c) { return notaDe(c.key); }).filter(Boolean).join(' · ');
+    var notaG = notaVisible('g:' + g.id);
     // Con anticipos, o con clientes asignados / parcial (aunque no tenga anticipos): va a
     // "Faltantes con transferencias" desglosado (faltante, anticipos, faltante de abonar, diferencia)
     if (cs.some(function (c) { return c.tipo === 'ANTICIPO'; }) || tieneClientes(g) || Number(g.parcial)) {
