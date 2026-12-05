@@ -102,7 +102,10 @@ tbody tr.sel:hover td{background:#FFEBD6}
 .mc-cab{display:grid;grid-template-columns:90px 1fr 130px 28px;gap:6px;font-size:11px;font-weight:700;color:#9896A0;text-transform:uppercase}
 .mc-tot{display:flex;justify-content:space-between;font-size:13px;padding:2px 0}
 .mc-tot b{font-variant-numeric:tabular-nums}
-.modal-ancho{max-width:560px!important}
+.modal-ancho{max-width:600px!important}
+.mc-todo{font-size:11px;padding:0;white-space:nowrap}
+#modal-clientes .mc-fila{grid-template-columns:70px 1fr 120px 64px}
+#modal-clientes .mc-cab{grid-template-columns:70px 1fr 120px 64px}
 .nota-txt{font-size:12px;color:#4B4853;margin-top:4px;padding-left:8px;border-left:2px solid #F5B27A;white-space:normal;line-height:1.4}
 .nuevo{font-size:10px;font-weight:700;color:#E8730C;margin-left:6px}
 .vacio{text-align:center;padding:2.5rem 1rem;color:#9896A0;font-size:13px}
@@ -866,6 +869,10 @@ function pedirMontoParcial(suma) {
 async function conciliarParcial() {
   var ks = Object.keys(SEL);
   if (!ks.length || GUARDANDO) return;
+  // Si lo seleccionado tiene clientes asignados, el sistema ya sabe cuánto debe cada uno:
+  // se va a la ventana de pagos de clientes en vez de pedir un monto
+  var gsCli = ks.filter(function (k) { return k.indexOf('g:') === 0; }).map(function (k) { return D.conciliacion.grupos[k.slice(2)]; }).filter(tieneClientes);
+  if (gsCli.length) return conciliarConClientes(ks, gsCli);
   var suma = r2(ks.reduce(function (s, k) { return s + montoSel(k); }, 0));
   if (suma <= 0) { alert('Para conciliar una parte, lo seleccionado tiene que dar un saldo a cobrar (mayor a cero).'); return; }
   var a = await pedirMontoParcial(suma);
@@ -914,7 +921,8 @@ function modalClientes(op) {
         h += '<div class="mc-cab"><span>Cliente</span><span>Nombre · debe</span><span style="text-align:right">Pagó ahora</span><span></span></div>'
           + filas.map(function (f, i) {
             return '<div class="mc-fila"><span><b>' + esc(f.cliente) + '</b></span><span>' + esc(f.nombre || '') + ' · <b>' + fmt(pendCliente(f)) + '</b></span>'
-              + '<input class="mc-imp" data-i="' + i + '" data-c="aplicado" value="' + esc(f.aplicado ? fmtIn(f.aplicado) : '') + '" placeholder="0,00" inputmode="decimal"><span></span></div>';
+              + '<input class="mc-imp" data-i="' + i + '" data-c="aplicado" value="' + esc(f.aplicado ? fmtIn(f.aplicado) : '') + '" placeholder="0,00" inputmode="decimal">'
+              + (pendCliente(f) >= 0.01 ? '<button class="btn-link mc-todo" data-todo="' + i + '" title="Pagó todo lo que debía">Pagó todo</button>' : '<span></span>') + '</div>';
           }).join('');
       }
       h += '<div id="mc-totales" style="margin-top:.4rem"></div><div class="mp-error" id="mc-error"></div>'
@@ -974,6 +982,7 @@ function modalClientes(op) {
     m.onclick = function (ev) {
       var t = ev.target;
       if (t.getAttribute && t.getAttribute('data-agregar')) { filas.push({ cliente: '', nombre: '', importe: '' }); pintar(); return; }
+      if (t.getAttribute && t.getAttribute('data-todo') != null) { var ft = filas[Number(t.getAttribute('data-todo'))]; ft.aplicado = pendCliente(ft); pintar(); return; }
       if (t.getAttribute && t.getAttribute('data-quitar') != null) { filas.splice(Number(t.getAttribute('data-quitar')), 1); if (!filas.length && !op.permitirVacio) filas.push({ cliente: '', nombre: '', importe: '' }); pintar(); return; }
       var b = t.closest && t.closest('[data-r]');
       if (b) {
@@ -1052,6 +1061,12 @@ async function conciliarConClientes(ks, gsCli) {
   });
   var lista = Object.values(porCod);
   var pagos = r2(-ks.filter(function (k) { return k.indexOf('g:') !== 0; }).reduce(function (s, k) { return s + montoSel(k); }, 0));
+  // Si un anticipo seleccionado es exactamente lo que debe un cliente, se precarga como pago de ese cliente
+  ks.filter(function (k) { return k.indexOf('g:') !== 0; }).map(function (k) { return -montoSel(k); }).filter(function (a) { return a > 0; })
+    .forEach(function (a) {
+      var c = lista.filter(function (x) { return !x.aplicado && Math.abs(pendCliente(x) - a) < 0.01; })[0];
+      if (c) c.aplicado = r2(a);
+    });
   var res = await modalClientes({
     modo: 'pagos', filas: lista.filter(function (c) { return pendCliente(c) >= 0.01; }).concat(lista.filter(function (c) { return pendCliente(c) < 0.01; })),
     pagos: pagos, titulo: '¿A qué cliente corresponde este pago?',
