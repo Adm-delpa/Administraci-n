@@ -164,6 +164,8 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
 .rs-nota-col{white-space:normal!important;overflow:visible!important;font-style:italic;color:#4B4853;padding-left:12px!important;font-weight:400}
 .rs-sin-linea td{border-bottom:none}
 .rs-con-cli td{border-bottom:none}
+.rs-cli-1{font-style:normal;color:#18181A}
+.rs-nota-txt{font-style:italic;color:#4B4853}
 .rs-cli td{font-size:11.5px;border-bottom:none;padding-top:1px;padding-bottom:1px}
 .rs-cli td:last-child{white-space:normal!important;overflow:visible!important;padding-left:12px!important}
 .rs-cli + tr:not(.rs-cli) td{border-top:1px solid #F0EEEB}
@@ -722,15 +724,20 @@ function renderResumen(rep, e) {
     abajo = '<div class="rs-bloque rs-noinc"><div class="rs-tit">Faltante de abonar <span class="rs-tit-sub">(no incluidos en el descuento de este mes)</span></div>'
       + '<table class="rs-tabla"><colgroup><col style="width:17%"><col style="width:13%"><col style="width:17%"><col style="width:53%"></colgroup><tbody>'
       + R.noInc.map(function (x) {
-        // cada cliente con lo que debe, debajo del faltante
-        var cli = (x.clientes || []).map(function (c) {
-          return '<tr class="rs-cli"><td></td><td></td><td class="num">' + fmtRs(pendCliente(c)) + '</td><td>Cliente ' + esc(c.cliente) + (c.nombre ? ' · ' + esc(c.nombre) : '') + '</td></tr>';
+        // Clientes: si es uno solo, va en el mismo renglón (sin repetir el importe);
+        // si son varios, cada uno debajo con lo que debe
+        var cls = x.clientes || [];
+        var nomCli = function (c) { return 'Cliente ' + esc(c.cliente) + (c.nombre ? ' · ' + esc(c.nombre) : ''); };
+        var unico = cls.length === 1;
+        var col4 = (unico ? '<span class="rs-cli-1">' + nomCli(cls[0]) + '</span>' + (x.nota ? '<br>' : '') : '') + '<span class="rs-nota-txt">' + esc(x.nota || '') + '</span>';
+        var cli = unico ? '' : cls.map(function (c) {
+          return '<tr class="rs-cli"><td></td><td></td><td class="num">' + fmtRs(pendCliente(c)) + '</td><td>' + nomCli(c) + '</td></tr>';
         }).join('');
         if (x.grupo) {
           return x.grupo.map(function (c) { return '<tr class="rs-sin-linea"><td>' + esc(nomTipo(c.tipo)) + '</td><td>' + fFechaL(c.fecha) + '</td><td class="num">' + fmtRs(c.saldo) + '</td><td></td></tr>'; }).join('')
-            + '<tr class="rs-neto' + (cli ? ' rs-con-cli' : '') + '"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-nota-col">' + esc(x.nota || '') + '</td></tr>' + cli;
+            + '<tr class="rs-neto' + (cli ? ' rs-con-cli' : '') + '"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-nota-col">' + col4 + '</td></tr>' + cli;
         }
-        return '<tr' + (cli ? ' class="rs-con-cli"' : '') + '><td>' + esc(nomTipo(x.tipo)) + '</td><td>' + fFechaL(x.fecha) + '</td><td class="num"' + (cli ? ' style="font-weight:700"' : '') + '>' + fmtRs(x.monto) + '</td><td class="rs-nota-col">' + esc(x.nota || '') + '</td></tr>' + cli;
+        return '<tr' + (cli ? ' class="rs-con-cli"' : '') + '><td>' + esc(nomTipo(x.tipo)) + '</td><td>' + fFechaL(x.fecha) + '</td><td class="num"' + (cli ? ' style="font-weight:700"' : '') + '>' + fmtRs(x.monto) + '</td><td class="rs-nota-col">' + col4 + '</td></tr>' + cli;
       }).join('')
       + '<tr class="rs-total"><td></td><td class="rs-total-lbl">TOTAL</td><td class="num">' + fmtRs(R.totNoInc) + '</td><td></td></tr></tbody></table></div>';
   }
