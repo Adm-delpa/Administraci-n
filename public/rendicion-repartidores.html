@@ -949,10 +949,12 @@ function modalClientes(op) {
       if (i == null) return;
       filas[i][c] = t.value;
       if (c === 'cliente') {
-        var cod = t.value.trim().replace(/^0+/, ''), nom = PADRON && PADRON[cod];
-        if (nom && (!filas[i].nombre || filas[i]._auto)) {
-          filas[i].nombre = nom; filas[i]._auto = true;
-          var inpN = cuerpo.querySelector('input[data-i="' + i + '"][data-c="nombre"]'); if (inpN) inpN.value = nom;
+        // Solo se completa con el número exacto; si deja de coincidir, se borra el nombre que se había puesto solo
+        var cod = t.value.trim().replace(/^0+/, ''), nom = (cod && PADRON && PADRON[cod]) || '';
+        var inpN = cuerpo.querySelector('input[data-i="' + i + '"][data-c="nombre"]');
+        if (!filas[i].nombre || filas[i]._auto) {
+          filas[i].nombre = nom; filas[i]._auto = !!nom;
+          if (inpN) { inpN.value = nom; inpN.placeholder = cod && !nom ? 'No está en Chess: escribí el nombre' : 'Nombre'; }
         }
       }
       if (c === 'nombre') filas[i]._auto = false;
@@ -1010,6 +1012,7 @@ async function asignarClientes() {
     boton: 'Guardar'
   });
   if (!res) return;
+  res.forEach(function (r) { if (r.nombre && PADRON && !PADRON[r.cliente]) PADRON[r.cliente] = r.nombre; });   // recordar nombres escritos a mano
   var nota = document.getElementById('barra-nota').value.trim();
   setGuardando(true);
   try {

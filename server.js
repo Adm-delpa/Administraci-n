@@ -2338,6 +2338,17 @@ function limpiarClientes(v) {
   })).filter(c => c.cliente && c.importe > 0);
 }
 
+// Chess solo informa clientes con saldo abierto: los nombres escritos a mano se guardan en el
+// padrón para la próxima vez (si después aparecen en Chess, la descarga los pisa con el de Chess).
+async function recordarNombres(cls) {
+  const nuevos = (cls || []).filter(c => c.cliente && c.nombre);
+  if (!nuevos.length) return;
+  const padron = await repLeer('clientesChess', {});
+  let cambio = false;
+  for (const c of nuevos) if (!padron[c.cliente]) { padron[c.cliente] = c.nombre; cambio = true; }
+  if (cambio) await repGuardar('clientesChess', padron);
+}
+
 app.get('/api/repartidores/clientes-chess', async (req, res) => {
   try { res.json(await repLeer('clientesChess', {})); }
   catch (err) { res.status(500).json({ error: 'Error al leer' }); }
@@ -2416,11 +2427,12 @@ app.post('/api/repartidores/conciliacion', async (req, res) => {
       // clientes: lo pendiente lo deben esos clientes (cada uno con su importe y lo que ya pagó);
       // el resto de la conciliación es la diferencia que se le cobra al repartidor
       const cls = limpiarClientes(req.body.clientes);
-      if (cls) { conc.grupos[id].clientes = cls; delete conc.grupos[id].parcial; delete conc.grupos[id].base; }
+      if (cls) { conc.grupos[id].clientes = cls; delete conc.grupos[id].parcial; delete conc.grupos[id].base; await recordarNombres(cls); }
       for (const k of todas) conc.items[k] = { estado: 'grupo', grupo: id, usuario: quien, fecha: ahora };
     } else if (accion === 'clientes') {
       // Cambiar los clientes de una conciliación existente ('g:<id>')
       const cls = limpiarClientes(req.body.clientes) || [];
+      await recordarNombres(cls);
       for (const g of gIds) {
         const gr = conc.grupos[g];
         if (!gr) continue;
