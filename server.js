@@ -2316,9 +2316,9 @@ async function chessLogin() {
 async function descargarPadronClientesChess() {
   const { cookies, chessUser } = await chessLogin();
   const padron = {};
-  const top = 500;
+  const top = 100;   // Chess acepta como máximo 100 por pedido
   let total = null, pagina = 0, piSuc = 'null', primeraRespuesta = '';
-  for (let skip = 0; pagina < 200; skip += top, pagina++) {
+  for (let skip = 0; pagina < 1000; skip += top, pagina++) {
     const qs = querystring.stringify({ pcFil: '', piSuc, piSkip: skip, piTop: top, pcOrd: '', plAnu: 'false', pcUsu: chessUser, plRet: 'true' });
     const r = await httpsRequest({
       hostname: 'delpalacio.chesserp.com', path: '/AR459/web/api/clientes/buscarCliente?' + qs, method: 'GET',
