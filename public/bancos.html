@@ -816,7 +816,8 @@ function renderPrestamos() {
   const completos = L.filter(p => p.acreditacion || (Math.abs(difPrestamo(p)) < 0.01)).length;
   let html = '<div class="flex" style="justify-content:space-between;margin-bottom:.75rem">'
     + '<div class="note" style="margin:0">Movimientos de préstamos de ' + fmtPeriodo(state.periodo) + '. Completá Capital, Interés e IIBB con la impresión de cada cuota; la Diferencia tiene que dar 0. '
-    + 'Lo que cargues queda guardado al tocar <b>Guardar período</b>.</div>'
+    + 'Lo que cargues queda guardado al tocar <b>Guardar período</b>.'
+    + '<div style="margin-top:4px;font-weight:600;color:#18181A">IIBB: ' + fmtPct(tasaIIBB()) + ' del importe debitado (equivale al 2% sobre el interés).</div></div>'
     + '<div style="font-size:12px;font-weight:700;color:' + (completos === L.length ? '#0F8A5F' : '#B42318') + '">' + completos + ' de ' + L.length + ' completos</div></div>';
   html += '<div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Descripción</th><th class="num">Importe</th><th>Código especial</th>'
     + '<th class="num">Capital<br><span class="cod">' + esc(P.codCapital) + '</span></th>'
@@ -837,7 +838,8 @@ function renderPrestamos() {
     } else {
       html += '<td></td><td class="num">' + inp('capital') + '</td><td class="num">' + inp('interes') + '</td><td class="num">' + inp('iibb') + '</td>'
         + '<td class="num ' + (Math.abs(d) < 0.01 ? 'dif-ok' : 'dif-bad') + '">' + fmtN(d) + '</td>'
-        + '<td class="no-print" style="white-space:nowrap">' + (IS_ADMIN ? '<button class="btn btn-sec btn-sm" onclick="prestCapital(' + i + ')" title="Pasa todo el importe a Capital">Todo capital</button>' : '') + '</td>';
+        + '<td class="no-print" style="white-space:nowrap">' + (IS_ADMIN ? '<button class="btn btn-sec btn-sm" onclick="prestCapital(' + i + ')" title="Pasa todo el importe a Capital">Todo capital</button> '
+        + '<button class="btn btn-sec btn-sm" onclick="prestInteres(' + i + ')" title="IIBB = importe × ' + fmtPct(tasaIIBB()) + '; Interés = importe − IIBB">Interés + IIBB</button>' : '') + '</td>';
     }
     html += '</tr>';
   });
@@ -851,6 +853,21 @@ function editPrest(i, campo, val) {
   renderPrestamos(); renderResumen();
 }
 function prestCapital(i) { const p = state.prestamos[i]; p.capital = r2(Math.abs(p.importe)); p.interes = null; p.iibb = null; renderPrestamos(); renderResumen(); }
+// Cuota de interés: el banco debita interés + IIBB juntos. El IIBB es el 2% del interés truncado a 10 centavos
+// (así figura en las copias de Provincia); 1,9608% del importe es la misma alícuota vista sobre el total debitado.
+function prestInteres(i) {
+  const p = state.prestamos[i];
+  const abs = Math.abs(p.importe);
+  const t = tasaIIBB();
+  const sobreInteres = Math.round(t / (1 - t) * 1e6) / 1e6;   // 1,9608% del total → 2% del interés
+  const interesAprox = abs / (1 + sobreInteres);
+  p.iibb = Math.floor(interesAprox * sobreInteres * 10 + 1e-6) / 10;
+  p.interes = r2(abs - p.iibb);
+  p.capital = null;
+  renderPrestamos(); renderResumen();
+}
+function tasaIIBB() { const t = cfg().prestamos.tasaIIBB; return t == null ? 0.019608 : Number(t); }
+function fmtPct(t) { return (Number(t) * 100).toFixed(4).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',') + '%'; }
 
 function renderMovTipos() {
   const sel = document.getElementById('mov-tipo');
@@ -972,8 +989,18 @@ function renderParametros() {
     + campo('Código capital', 'prestamos.codCapital', P.codCapital)
     + campo('Código interés', 'prestamos.codInteres', P.codInteres)
     + campo('Código IIBB', 'prestamos.codIIBB', P.codIIBB)
+    + '<div class="field" style="margin-bottom:.6rem"><label>% IIBB sobre el importe de la cuota de interés</label>'
+    + '<input type="text" value="' + fmtPct(tasaIIBB()) + '"' + (IS_ADMIN ? '' : ' disabled')
+    + ' onchange="setTasaIIBB(this)" style="width:100%"></div>'
     + campo('Texto que identifica la acreditación de un préstamo', 'prestamos.textoAcreditacion', P.textoAcreditacion)
     + campo('Código acreditación de préstamo', 'prestamos.codAcreditacion', P.codAcreditacion);
+}
+function setTasaIIBB(inp) {
+  const n = parseFloat(String(inp.value).replace('%', '').replace(/\s/g, '').replace(',', '.'));
+  if (isNaN(n) || n < 0 || n >= 100) { toast('Escribí el porcentaje, por ejemplo 1,9608%', true); inp.value = fmtPct(tasaIIBB()); return; }
+  cfg().prestamos.tasaIIBB = n / 100;
+  inp.value = fmtPct(n / 100);
+  renderPrestamos();
 }
 function setParam(path, val, num) {
   const parts = path.split('.');
