@@ -2283,6 +2283,16 @@ async function syncRepartidoresDesdeChess(rows) {
     if (codigos.has(c.cliente) && c.enChess && !vistos.has(k)) { c.enChess = false; c.salioDeChess = ahora; }
   }
   await repGuardar('comprobantes', comps);
+  // Padrón de clientes (código → razón social) para completar el nombre al asignar clientes a un faltante
+  if ('Razón social' in rows[0]) {
+    const padron = await repLeer('clientesChess', {});
+    for (const r of rows) {
+      const cod = txt(r['Cliente']).replace(/^0+/, '');
+      const rs = txt(r['Razón social']);
+      if (cod && rs) padron[cod] = rs.replace(/^\d+\s*-\s*/, '');
+    }
+    await repGuardar('clientesChess', padron);
+  }
   await repGuardar('sync', { fecha: ahora, nuevos, total: vistos.size });
   return { nuevos, total: vistos.size };
 }
@@ -2316,6 +2326,22 @@ async function descargarFilasSaldosChess() {
   const wb = XLSX.read(fileRes.body, { type: 'buffer' });
   return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
 }
+
+function limpiarClientes(v) {
+  if (!Array.isArray(v)) return null;
+  const r2s = n => Math.round((Number(n) || 0) * 100) / 100;
+  return v.map(c => ({
+    cliente: String(c.cliente || '').trim().replace(/^0+/, '').slice(0, 20),
+    nombre: String(c.nombre || '').trim().slice(0, 120),
+    importe: r2s(c.importe),
+    pagado: r2s(c.pagado),
+  })).filter(c => c.cliente && c.importe > 0);
+}
+
+app.get('/api/repartidores/clientes-chess', async (req, res) => {
+  try { res.json(await repLeer('clientesChess', {})); }
+  catch (err) { res.status(500).json({ error: 'Error al leer' }); }
+});
 
 app.get('/api/repartidores', async (req, res) => {
   try {
@@ -2387,7 +2413,20 @@ app.post('/api/repartidores/conciliacion', async (req, res) => {
       }
       // cerrar: "ya no falta nada", la diferencia queda registrada en el grupo y no como pendiente
       if (req.body.cerrar) Object.assign(conc.grupos[id], { diferenciaOk: true, notaOk: '', usuarioOk: quien, fechaOk: ahora });
+      // clientes: lo pendiente lo deben esos clientes (cada uno con su importe y lo que ya pagó);
+      // el resto de la conciliación es la diferencia que se le cobra al repartidor
+      const cls = limpiarClientes(req.body.clientes);
+      if (cls) { conc.grupos[id].clientes = cls; delete conc.grupos[id].parcial; delete conc.grupos[id].base; }
       for (const k of todas) conc.items[k] = { estado: 'grupo', grupo: id, usuario: quien, fecha: ahora };
+    } else if (accion === 'clientes') {
+      // Cambiar los clientes de una conciliación existente ('g:<id>')
+      const cls = limpiarClientes(req.body.clientes) || [];
+      for (const g of gIds) {
+        const gr = conc.grupos[g];
+        if (!gr) continue;
+        if (cls.length) { gr.clientes = cls; delete gr.parcial; delete gr.base; delete gr.diferenciaOk; }
+        else delete gr.clientes;
+      }
     } else if (accion === 'nota') {
       // Nota libre sobre un comprobante (o sobre un grupo 'g:<id>'); texto vacío la borra
       conc.notas = conc.notas || {};

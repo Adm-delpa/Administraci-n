@@ -93,6 +93,16 @@ tbody tr.sel:hover td{background:#FFEBD6}
 .t-OTRO{background:#F2F1EE;color:#6B6876}
 .btn-nota{background:none;border:1px dashed #C9C7C2;border-radius:5px;font-family:inherit;font-size:11px;font-weight:600;color:#6B6876;padding:1px 7px;margin-left:8px;cursor:pointer;white-space:nowrap}
 .btn-nota:hover{border-color:#E8730C;color:#C2410C;border-style:solid}
+.cli-txt{font-size:12px;color:#18181A;margin-top:4px;padding-left:8px;border-left:2px solid #0D4FA0;line-height:1.5;white-space:normal}
+.mc-fila{display:grid;grid-template-columns:90px 1fr 130px 28px;gap:6px;align-items:center}
+.mc-fila input{padding:8px 9px;border:1.5px solid #DDDBD6;border-radius:7px;font-family:inherit;font-size:13px;outline:none;min-width:0}
+.mc-fila input:focus{border-color:#E8730C}
+.mc-fila .mc-imp{text-align:right;font-variant-numeric:tabular-nums}
+.mc-fila .mc-x{background:none;border:none;color:#9896A0;font-size:18px;cursor:pointer}
+.mc-cab{display:grid;grid-template-columns:90px 1fr 130px 28px;gap:6px;font-size:11px;font-weight:700;color:#9896A0;text-transform:uppercase}
+.mc-tot{display:flex;justify-content:space-between;font-size:13px;padding:2px 0}
+.mc-tot b{font-variant-numeric:tabular-nums}
+.modal-ancho{max-width:560px!important}
 .nota-txt{font-size:12px;color:#4B4853;margin-top:4px;padding-left:8px;border-left:2px solid #F5B27A;white-space:normal;line-height:1.4}
 .nuevo{font-size:10px;font-weight:700;color:#E8730C;margin-left:6px}
 .vacio{text-align:center;padding:2.5rem 1rem;color:#9896A0;font-size:13px}
@@ -153,6 +163,10 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
 .rs-tit-sub{text-transform:none;letter-spacing:0;font-weight:600}
 .rs-nota-col{white-space:normal!important;overflow:visible!important;font-style:italic;color:#4B4853;padding-left:12px!important;font-weight:400}
 .rs-sin-linea td{border-bottom:none}
+.rs-con-cli td{border-bottom:none}
+.rs-cli td{font-size:11.5px;border-bottom:none;padding-top:1px;padding-bottom:1px}
+.rs-cli td:last-child{white-space:normal!important;overflow:visible!important;padding-left:12px!important}
+.rs-cli + tr:not(.rs-cli) td{border-top:1px solid #F0EEEB}
 .rs-nota td{white-space:normal!important;overflow:visible!important;font-size:11px;font-style:italic;color:#4B4853;padding:0 4px 5px 14px!important}
 .rs-total td{border-bottom:none;font-weight:700;padding-top:7px;overflow:visible;text-overflow:clip}
 .rs-total td.num{border-top:1.5px solid #18181A}
@@ -236,10 +250,13 @@ details.res .tabla-wrap{border:none;border-top:1px solid #DDDBD6;border-radius:0
     <input id="barra-nota" placeholder="Nota (opcional)">
     <button class="btn btn-pri" id="btn-conciliar" onclick="accion('conciliar')">Conciliar</button>
     <button class="btn" id="btn-parcial" onclick="conciliarParcial()">Conciliar saldo parcial</button>
+    <button class="btn" id="btn-clientes" onclick="asignarClientes()">Asignar clientes</button>
     <button class="btn btn-ok" id="btn-ok" onclick="accion('ok')">Está ok</button>
     <button class="btn" onclick="limpiarSel()">Cancelar</button>
   </div>
 </div>
+
+<div class="modal-bg" id="modal-clientes"><div class="modal modal-ancho" id="mc-cuerpo"></div></div>
 
 <div class="modal-bg" id="modal-parcial">
   <div class="modal">
@@ -319,7 +336,7 @@ function estadoRepartidor(cod) {
     // parcial: parte ya conciliada (va al descuento); lo pendiente es la suma menos la parte
     // conciliada que Chess todavía no canceló (ver parcialVigente)
     var parcial = Number(g.parcial) || 0;
-    var obj = { g: g, cs: cs, dif: dif, parcial: parcial, pendiente: r2(dif - parcialVigente(g, cs)), fecha: fecha };
+    var obj = { g: g, cs: cs, dif: dif, parcial: parcial, pendiente: pendienteGrupo(g, cs), fecha: fecha };
     gruposRep.push(obj);
     var sigueEnChess = cs.some(function (c) { return c.enChess; });   // si Chess canceló todo, no queda pendiente
     if (sigueEnChess && Math.abs(obj.pendiente) >= 0.01 && !g.diferenciaOk) pend.push({ tipoFila: 'g', key: 'g:' + g.id, grupo: obj, fecha: fecha, monto: obj.pendiente });
@@ -468,9 +485,11 @@ function renderDetalle(rep) {
         var g = p.grupo;
         h += '<tr' + attrs + '>' + (PUEDE ? '<td><input type="checkbox"' + (sel ? ' checked' : '') + ' onclick="event.stopPropagation();toggle(\'' + p.key + '\')"></td>' : '')
           + '<td>' + fFecha(g.fecha) + '</td>'
-          + '<td colspan="2">' + (g.parcial ? '<span class="tipo t-DIF">SALDO PENDIENTE</span> <span class="muted">conciliado parcial ' + fmt(g.parcial) + '</span>'
+          + '<td colspan="2">' + (tieneClientes(g.g) ? '<span class="tipo t-DIF">PENDIENTE DE CLIENTES</span> <span class="muted">a cobrar al repartidor ' + fmt(r2(g.dif - g.pendiente)) + '</span>'
+            : g.parcial ? '<span class="tipo t-DIF">SALDO PENDIENTE</span> <span class="muted">conciliado parcial ' + fmt(g.parcial) + '</span>'
             : '<span class="tipo t-DIF">DIFERENCIA</span> <span class="muted">' + (g.dif > 0 ? 'le faltó pagar' : 'pagó de más') + '</span>') + btnNota(p.key)
           + '<div class="grupo-det">' + g.cs.map(detComp).join(' · ') + '</div>'
+          + (tieneClientes(g.g) ? '<div class="cli-txt">' + txtClientes(g.g, true) + '</div>' : '')
           + (g.g.nota ? '<div class="nota-txt">' + esc(g.g.nota) + '</div>' : '') + '</td>'
           + '<td class="num' + (g.pendiente < 0 ? ' neg' : '') + '">' + fmt(g.pendiente) + '</td>'
           + '<td class="num col-dias muted">' + dias(g.fecha) + '</td></tr>';
@@ -486,8 +505,11 @@ function renderDetalle(rep) {
     res.push({ fecha: g.g.fecha, html: '<td>' + fFecha(g.g.fecha.slice(0, 10)) + '</td><td><span class="tipo t-ANTICIPO">CONCILIADO</span>'
       + btnNota('g:' + g.g.id)
       + '<div class="grupo-det">' + g.cs.map(detComp).join(' · ') + '</div>'
+      + (tieneClientes(g.g) ? '<div class="cli-txt">' + txtClientes(g.g, false) + '</div>' : '')
       + (g.g.nota ? '<div class="nota-txt">' + esc(g.g.nota) + '</div>' : '') + (g.g.notaOk ? '<div class="nota-txt">' + esc(g.g.notaOk) + '</div>' : '') + '</td>'
-      + '<td class="num">' + (g.parcial ? '<span class="pill ' + (Math.abs(g.pendiente) < 0.01 || g.g.diferenciaOk ? 'pill-verde">parcial cerrado' : 'pill-nar">parcial') + '</span>'
+      + '<td class="num">' + (tieneClientes(g.g) ? '<span class="pill ' + (Math.abs(g.pendiente) < 0.01 ? 'pill-verde">clientes pagaron' : 'pill-nar">clientes deben') + '</span>'
+          + '<div style="margin-top:3px">a cobrar ' + fmt(r2(g.dif - g.pendiente)) + '</div><div class="muted">clientes deben ' + fmt(g.pendiente) + '</div>'
+        : g.parcial ? '<span class="pill ' + (Math.abs(g.pendiente) < 0.01 || g.g.diferenciaOk ? 'pill-verde">parcial cerrado' : 'pill-nar">parcial') + '</span>'
           + '<div style="margin-top:3px">conciliado ' + fmt(g.parcial) + '</div><div class="muted">pendiente ' + fmt(g.pendiente) + '</div>'
         : Math.abs(g.dif) < 0.01 ? '<span class="pill pill-verde">da cero</span>'
         : '<span class="pill ' + (g.g.diferenciaOk ? 'pill-verde' : 'pill-nar') + '">' + (g.g.diferenciaOk ? 'cerrado' : 'dif. pendiente') + '</span>'
@@ -529,6 +551,23 @@ function parcialVigente(g, cs) {
   var actual = cs.reduce(function (s, c) { return s + monto(c); }, 0);
   return r2(Math.max(0, A - Math.max(0, base - actual)));
 }
+// ── Clientes de una conciliación: lo pendiente lo deben ellos; el resto se le cobra al repartidor ──
+function tieneClientes(g) { return !!(g && g.clientes && g.clientes.length); }
+function pendCliente(c) { return r2(Math.max(0, (Number(c.importe) || 0) - (Number(c.pagado) || 0))); }
+function pendClientes(g) { return r2((g.clientes || []).reduce(function (s, c) { return s + pendCliente(c); }, 0)); }
+// Lo pendiente de una conciliación: con clientes, lo que todavía deben; si no, la diferencia menos el parcial
+function pendienteGrupo(g, cs) {
+  if (tieneClientes(g)) return g.diferenciaOk ? 0 : pendClientes(g);
+  return r2(cs.reduce(function (s, c) { return s + monto(c); }, 0) - parcialVigente(g, cs));
+}
+function txtClientes(g, soloPend) {
+  return (g.clientes || []).filter(function (c) { return !soloPend || pendCliente(c) >= 0.01; }).map(function (c) {
+    var p = pendCliente(c);
+    return 'Cliente ' + esc(c.cliente) + (c.nombre ? ' · ' + esc(c.nombre) : '') + ' <b>' + fmt(p) + '</b>'
+      + (c.pagado ? ' <span class="muted">(de ' + fmt(c.importe) + ', pagó ' + fmt(c.pagado) + ')</span>' : '');
+  }).join('<br>');
+}
+
 // Para guardar al conciliar: parcial ya vigente de los grupos seleccionados y suma actual (base)
 function datosParcial(ks) {
   var previo = 0, base = 0;
@@ -579,23 +618,31 @@ function armarResumen(cod) {
     var cs = g.keys.map(function (k) { return D.comprobantes[k]; }).filter(function (c) { return c && c.enChess && c.cliente === cod; });
     if (!cs.length) return;
     var S = r2(cs.reduce(function (s, c) { return s + c.saldo; }, 0));
-    var A = parcialVigente(g, csGrupo(g));   // parte conciliada que todavía sigue en el saldo de Chess
-    var P = (!g.diferenciaOk && Math.abs(S - A) >= 0.01) ? r2(S - A) : 0;   // lo pendiente del grupo
+    var A, P, cliG = null;
+    if (tieneClientes(g)) {
+      // con clientes: lo pendiente es lo que deben; lo demás es la diferencia que se le cobra al repartidor
+      P = g.diferenciaOk ? 0 : pendClientes(g);
+      A = r2(S - P);
+      cliG = g.clientes.filter(function (c) { return pendCliente(c) >= 0.01; });
+    } else {
+      A = parcialVigente(g, csGrupo(g));   // parte conciliada que todavía sigue en el saldo de Chess
+      P = (!g.diferenciaOk && Math.abs(S - A) >= 0.01) ? r2(S - A) : 0;   // lo pendiente del grupo
+    }
     var notaG = g.nota || cs.map(function (c) { return notaDe(c.key); }).filter(Boolean).join(' · ');
     if (cs.some(function (c) { return c.tipo === 'ANTICIPO'; })) {
       var ord = cs.filter(function (c) { return c.tipo !== 'ANTICIPO'; }).sort(porFecha)
         .concat(cs.filter(function (c) { return c.tipo === 'ANTICIPO'; }).sort(porFecha));
-      if (P && !A) noInc.push({ grupo: ord, neto: S, nota: notaG, fecha: ord[0].fecha });   // diferencia pendiente: va entera abajo
+      if (P && !A) noInc.push({ grupo: ord, neto: S, nota: notaG, fecha: ord[0].fecha, clientes: cliG });   // pendiente entero: va abajo
       else {
         conAnt.push({ g: g, items: ord, neto: S, pend: P, incl: r2(S - P), fecha: ord[0].fecha });
-        if (P) noInc.push({ tipo: ord[0].tipo, fecha: ord[0].fecha, monto: P, nota: notaG });         // parte pendiente de un parcial
+        if (P) noInc.push({ tipo: ord[0].tipo, fecha: ord[0].fecha, monto: P, nota: notaG, clientes: cliG });   // parte pendiente
       }
       cs.forEach(function (c) { usado[c.key] = true; });
     } else if (P) {
       // parcial o diferencia pendiente sin anticipos: lo conciliado suma arriba, lo pendiente va abajo
       var base = cs.filter(function (c) { return c.tipo === 'FALTANTE'; })[0] || cs[0];
       if (Math.abs(S - P) >= 0.01) fsExtra.push({ tipo: base.tipo, fecha: base.fecha, saldo: r2(S - P) });
-      noInc.push({ tipo: base.tipo, fecha: base.fecha, monto: P, nota: notaG });
+      noInc.push({ tipo: base.tipo, fecha: base.fecha, monto: P, nota: notaG, clientes: cliG });
       cs.forEach(function (c) { usado[c.key] = true; });
     } else {
       var pres = cs.filter(function (c) { return c.tipo === 'FAC.PRES' || c.tipo === 'DEV.PRES'; }).sort(porFecha);
@@ -672,11 +719,15 @@ function renderResumen(rep, e) {
     abajo = '<div class="rs-bloque rs-noinc"><div class="rs-tit">Faltante de abonar <span class="rs-tit-sub">(no incluidos en el descuento de este mes)</span></div>'
       + '<table class="rs-tabla"><colgroup><col style="width:17%"><col style="width:13%"><col style="width:17%"><col style="width:53%"></colgroup><tbody>'
       + R.noInc.map(function (x) {
+        // cada cliente con lo que debe, debajo del faltante
+        var cli = (x.clientes || []).map(function (c) {
+          return '<tr class="rs-cli"><td></td><td></td><td class="num">' + fmtRs(pendCliente(c)) + '</td><td>Cliente ' + esc(c.cliente) + (c.nombre ? ' · ' + esc(c.nombre) : '') + '</td></tr>';
+        }).join('');
         if (x.grupo) {
           return x.grupo.map(function (c) { return '<tr class="rs-sin-linea"><td>' + esc(nomTipo(c.tipo)) + '</td><td>' + fFechaL(c.fecha) + '</td><td class="num">' + fmtRs(c.saldo) + '</td><td></td></tr>'; }).join('')
-            + '<tr class="rs-neto"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-nota-col">' + esc(x.nota || '') + '</td></tr>';
+            + '<tr class="rs-neto' + (cli ? ' rs-con-cli' : '') + '"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-nota-col">' + esc(x.nota || '') + '</td></tr>' + cli;
         }
-        return '<tr><td>' + esc(nomTipo(x.tipo)) + '</td><td>' + fFechaL(x.fecha) + '</td><td class="num">' + fmtRs(x.monto) + '</td><td class="rs-nota-col">' + esc(x.nota || '') + '</td></tr>';
+        return '<tr' + (cli ? ' class="rs-con-cli"' : '') + '><td>' + esc(nomTipo(x.tipo)) + '</td><td>' + fFechaL(x.fecha) + '</td><td class="num"' + (cli ? ' style="font-weight:700"' : '') + '>' + fmtRs(x.monto) + '</td><td class="rs-nota-col">' + esc(x.nota || '') + '</td></tr>' + cli;
       }).join('')
       + '<tr class="rs-total"><td></td><td class="rs-total-lbl">TOTAL</td><td class="num">' + fmtRs(R.totNoInc) + '</td><td></td></tr></tbody></table></div>';
   }
@@ -705,8 +756,7 @@ function montoSel(k) {
   if (k.indexOf('g:') === 0) {
     var g = D.conciliacion.grupos[k.slice(2)];
     if (!g) return 0;
-    var cs = csGrupo(g);
-    return r2(cs.reduce(function (s, c) { return s + monto(c); }, 0) - parcialVigente(g, cs));
+    return pendienteGrupo(g, csGrupo(g));
   }
   var c = D.comprobantes[k]; return c ? monto(c) : 0;
 }
@@ -734,6 +784,10 @@ async function accion(tipo) {
   if (!ks.length) return;
   if (tipo === 'conciliar' && ks.length < 2) return;
   if (GUARDANDO) return;
+  if (tipo === 'conciliar') {
+    var gsCli = ks.filter(function (k) { return k.indexOf('g:') === 0; }).map(function (k) { return D.conciliacion.grupos[k.slice(2)]; }).filter(tieneClientes);
+    if (gsCli.length) return conciliarConClientes(ks, gsCli);
+  }
   var nota = document.getElementById('barra-nota').value.trim();
   var suma = r2(ks.reduce(function (s, k) { return s + montoSel(k); }, 0));
   var cerrar = false;
@@ -815,6 +869,192 @@ async function conciliarParcial() {
     toast('Conciliado ' + fmt(a) + '. Queda pendiente ' + fmt(r2(suma - a)));
     render();
     cargar();
+  } catch (e) { alert('No se pudo guardar.\n\n' + e.message); }
+  setGuardando(false);
+}
+
+// ── Asignar clientes / registrar pagos de clientes ──
+var PADRON = null;
+async function cargarPadron() {
+  if (PADRON) return PADRON;
+  try { PADRON = await (await fetch('/api/repartidores/clientes-chess')).json(); } catch (e) { PADRON = {}; }
+  return PADRON || (PADRON = {});
+}
+function fmtIn(n) { return (Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+// modo 'asignar': renglones cliente/nombre/importe que deben (editables). S = diferencia seleccionada.
+// modo 'pagos': clientes fijos, se escribe cuánto de los anticipos seleccionados pagó cada uno.
+function modalClientes(op) {
+  return new Promise(function (resolve) {
+    var m = document.getElementById('modal-clientes'), cuerpo = document.getElementById('mc-cuerpo');
+    var filas = op.filas.map(function (f) { return Object.assign({}, f); });
+    if (op.modo === 'asignar' && !filas.length) filas.push({ cliente: '', nombre: '', importe: '' });
+    function pintar() {
+      var h = '<div class="modal-tit">' + op.titulo + '</div><div class="modal-txt">' + op.texto + '</div>';
+      if (op.modo === 'asignar') {
+        h += '<div class="mc-cab"><span>Cliente</span><span>Nombre</span><span style="text-align:right">Debe</span><span></span></div>'
+          + filas.map(function (f, i) {
+            return '<div class="mc-fila"><input data-i="' + i + '" data-c="cliente" value="' + esc(f.cliente) + '" placeholder="N°" inputmode="numeric">'
+              + '<input data-i="' + i + '" data-c="nombre" value="' + esc(f.nombre) + '" placeholder="Nombre">'
+              + '<input class="mc-imp" data-i="' + i + '" data-c="importe" value="' + esc(f.importe === '' ? '' : fmtIn(f.importe)) + '" placeholder="0,00" inputmode="decimal">'
+              + '<button class="mc-x" data-quitar="' + i + '" title="Quitar">×</button></div>';
+          }).join('')
+          + '<div><button class="btn-link" data-agregar="1">+ Agregar cliente</button></div>';
+      } else {
+        h += '<div class="mc-cab"><span>Cliente</span><span>Nombre · debe</span><span style="text-align:right">Pagó ahora</span><span></span></div>'
+          + filas.map(function (f, i) {
+            return '<div class="mc-fila"><span><b>' + esc(f.cliente) + '</b></span><span>' + esc(f.nombre || '') + ' · <b>' + fmt(pendCliente(f)) + '</b></span>'
+              + '<input class="mc-imp" data-i="' + i + '" data-c="aplicado" value="' + esc(f.aplicado ? fmtIn(f.aplicado) : '') + '" placeholder="0,00" inputmode="decimal"><span></span></div>';
+          }).join('');
+      }
+      h += '<div id="mc-totales" style="margin-top:.4rem"></div><div class="mp-error" id="mc-error"></div>'
+        + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:.4rem"><button class="btn" data-r="">Cancelar</button><button class="btn btn-pri" data-r="ok">' + op.boton + '</button></div>';
+      cuerpo.innerHTML = h;
+      totales();
+    }
+    function num(v) { var n = parseMonto(v); return isNaN(n) ? 0 : r2(n); }
+    function totales() {
+      var t = '';
+      if (op.modo === 'asignar') {
+        var c = r2(filas.reduce(function (s, f) { return s + num(f.importe); }, 0));
+        t = '<div class="mc-tot"><span>Diferencia seleccionada</span><b>' + fmt(op.S) + '</b></div>'
+          + '<div class="mc-tot"><span>Deben los clientes (va a "Faltante de abonar")</span><b>' + fmt(c) + '</b></div>'
+          + '<div class="mc-tot" style="border-top:1px solid #DDDBD6;padding-top:4px"><span>Se le cobra al repartidor</span><b>' + fmt(r2(op.S - c)) + '</b></div>';
+      } else {
+        var a = r2(filas.reduce(function (s, f) { return s + num(f.aplicado); }, 0));
+        t = '<div class="mc-tot"><span>Anticipos / pagos seleccionados</span><b>' + fmt(op.pagos) + '</b></div>'
+          + '<div class="mc-tot"><span>Aplicado a clientes</span><b>' + fmt(a) + '</b></div>'
+          + (Math.abs(op.pagos - a) >= 0.01 ? '<div class="muted">Lo que no apliques a clientes ' + (op.pagos > a ? 'baja' : 'sube') + ' lo que se le cobra al repartidor (' + fmt(Math.abs(r2(op.pagos - a))) + ').</div>' : '');
+      }
+      var el = document.getElementById('mc-totales'); if (el) el.innerHTML = t;
+    }
+    function validar() {
+      if (op.modo === 'asignar') {
+        var ok = filas.filter(function (f) { return String(f.cliente).trim() || num(f.importe); });
+        if (!ok.length && !op.permitirVacio) return 'Cargá al menos un cliente con su importe.';
+        for (var i = 0; i < ok.length; i++) {
+          if (!String(ok[i].cliente).trim()) return 'Falta el número de cliente en un renglón.';
+          if (num(ok[i].importe) <= 0) return 'Falta el importe del cliente ' + ok[i].cliente + '.';
+        }
+        var c = r2(ok.reduce(function (s, f) { return s + num(f.importe); }, 0));
+        if (c > op.S + 0.01) return 'Lo que deben los clientes (' + fmt(c) + ') no puede superar la diferencia seleccionada (' + fmt(op.S) + ').';
+        return '';
+      }
+      var a = filas.filter(function (f) { return num(f.aplicado) < 0; });
+      return a.length ? 'Los pagos tienen que ser montos positivos.' : '';
+    }
+    function cerrar(r) { m.classList.remove('on'); m.onclick = null; cuerpo.oninput = null; cuerpo.onchange = null; resolve(r); }
+    cuerpo.oninput = function (ev) {
+      var t = ev.target, i = t.getAttribute('data-i'), c = t.getAttribute('data-c');
+      if (i == null) return;
+      filas[i][c] = t.value;
+      if (c === 'cliente') {
+        var cod = t.value.trim().replace(/^0+/, ''), nom = PADRON && PADRON[cod];
+        if (nom && (!filas[i].nombre || filas[i]._auto)) {
+          filas[i].nombre = nom; filas[i]._auto = true;
+          var inpN = cuerpo.querySelector('input[data-i="' + i + '"][data-c="nombre"]'); if (inpN) inpN.value = nom;
+        }
+      }
+      if (c === 'nombre') filas[i]._auto = false;
+      document.getElementById('mc-error').textContent = '';
+      totales();
+    };
+    m.onclick = function (ev) {
+      var t = ev.target;
+      if (t.getAttribute && t.getAttribute('data-agregar')) { filas.push({ cliente: '', nombre: '', importe: '' }); pintar(); return; }
+      if (t.getAttribute && t.getAttribute('data-quitar') != null) { filas.splice(Number(t.getAttribute('data-quitar')), 1); if (!filas.length && !op.permitirVacio) filas.push({ cliente: '', nombre: '', importe: '' }); pintar(); return; }
+      var b = t.closest && t.closest('[data-r]');
+      if (b) {
+        if (b.getAttribute('data-r') !== 'ok') return cerrar(null);
+        var e = validar(); if (e) { document.getElementById('mc-error').textContent = e; return; }
+        if (op.modo === 'asignar') {
+          cerrar(filas.filter(function (f) { return String(f.cliente).trim(); }).map(function (f) {
+            return { cliente: String(f.cliente).trim().replace(/^0+/, ''), nombre: String(f.nombre || '').trim(), importe: num(f.importe), pagado: Number(f.pagado) || 0 };
+          }));
+        } else {
+          cerrar(filas.map(function (f) { return Object.assign({}, f, { aplicado: num(f.aplicado) }); }));
+        }
+      } else if (t === m) cerrar(null);
+    };
+    pintar();
+    m.classList.add('on');
+    setTimeout(function () { var p = cuerpo.querySelector('input'); if (p) p.focus(); }, 30);
+  });
+}
+
+async function asignarClientes() {
+  var ks = Object.keys(SEL);
+  if (!ks.length || GUARDANDO) return;
+  var gs = ks.filter(function (k) { return k.indexOf('g:') === 0; }).map(function (k) { return D.conciliacion.grupos[k.slice(2)]; }).filter(Boolean);
+  var editar = ks.length === 1 && gs.length === 1 && tieneClientes(gs[0]);
+  if (!editar && gs.some(tieneClientes)) {
+    alert('Para registrar el pago de un cliente, seleccioná el renglón pendiente junto con el anticipo y tocá "Conciliar".\nPara cambiar los clientes, seleccioná solo ese renglón.');
+    return;
+  }
+  await cargarPadron();
+  var S, filas;
+  if (editar) {
+    var cs = csGrupo(gs[0]);
+    S = r2(cs.reduce(function (s, c) { return s + monto(c); }, 0));
+    filas = gs[0].clientes.map(function (c) { return { cliente: c.cliente, nombre: c.nombre, importe: pendCliente(c), pagado: Number(c.pagado) || 0 }; });
+  } else {
+    S = r2(ks.reduce(function (s, k) { return s + montoSel(k); }, 0));
+    if (S <= 0) { alert('Para asignar clientes, lo seleccionado tiene que dar un saldo a cobrar (mayor a cero).'); return; }
+    filas = [];
+  }
+  var res = await modalClientes({
+    modo: 'asignar', S: S,
+    filas: filas, permitirVacio: editar,
+    titulo: editar ? 'Clientes de esta conciliación' : 'Asignar clientes',
+    texto: 'Cargá qué clientes deben parte de esta diferencia y cuánto. Eso no se le cobra al repartidor este mes; el resto sí.',
+    boton: 'Guardar'
+  });
+  if (!res) return;
+  var nota = document.getElementById('barra-nota').value.trim();
+  setGuardando(true);
+  try {
+    if (editar) {
+      await enviar({ accion: 'clientes', keys: ks, clientes: res.map(function (r) { return { cliente: r.cliente, nombre: r.nombre, importe: r2(r.importe + r.pagado), pagado: r.pagado }; }) });
+    } else {
+      await enviar({ accion: 'conciliar', keys: ks, nota: nota, clientes: res.map(function (r) { return { cliente: r.cliente, nombre: r.nombre, importe: r.importe, pagado: 0 }; }) });
+    }
+    var deben = r2(res.reduce(function (s, r) { return s + r.importe; }, 0));
+    SEL = {}; document.getElementById('barra-nota').value = '';
+    toast('Clientes guardados: deben ' + fmt(deben) + '. Se le cobra al repartidor ' + fmt(r2(S - (editar ? res.reduce(function (s, r) { return s + r.importe; }, 0) : deben))));
+    render(); cargar();
+  } catch (e) { alert('No se pudo guardar.\n\n' + e.message); }
+  setGuardando(false);
+}
+
+// Conciliar un pendiente de clientes con anticipos nuevos: se pregunta qué cliente pagó y cuánto
+async function conciliarConClientes(ks, gsCli) {
+  await cargarPadron();
+  var porCod = {};
+  gsCli.forEach(function (g) {
+    g.clientes.forEach(function (c) {
+      var x = porCod[c.cliente] || (porCod[c.cliente] = { cliente: c.cliente, nombre: c.nombre, importe: 0, pagado: 0 });
+      x.importe = r2(x.importe + (Number(c.importe) || 0)); x.pagado = r2(x.pagado + (Number(c.pagado) || 0));
+      if (!x.nombre && c.nombre) x.nombre = c.nombre;
+    });
+  });
+  var lista = Object.values(porCod);
+  var pagos = r2(-ks.filter(function (k) { return k.indexOf('g:') !== 0; }).reduce(function (s, k) { return s + montoSel(k); }, 0));
+  var res = await modalClientes({
+    modo: 'pagos', filas: lista.filter(function (c) { return pendCliente(c) >= 0.01; }).concat(lista.filter(function (c) { return pendCliente(c) < 0.01; })),
+    pagos: pagos, titulo: '¿A qué cliente corresponde este pago?',
+    texto: 'Escribí cuánto pagó cada cliente con lo seleccionado. Lo que no pagaron sigue pendiente a su nombre.',
+    boton: 'Conciliar'
+  });
+  if (!res) return;
+  var nota = document.getElementById('barra-nota').value.trim();
+  var cls = res.map(function (c) { return { cliente: c.cliente, nombre: c.nombre, importe: c.importe, pagado: r2((Number(c.pagado) || 0) + (Number(c.aplicado) || 0)) }; });
+  setGuardando(true);
+  try {
+    await enviar({ accion: 'conciliar', keys: ks, nota: nota, clientes: cls });
+    var deben = r2(cls.reduce(function (s, c) { return s + pendCliente(c); }, 0));
+    SEL = {}; document.getElementById('barra-nota').value = '';
+    toast(deben >= 0.01 ? 'Conciliado. Los clientes todavía deben ' + fmt(deben) : 'Conciliado. Los clientes ya no deben nada');
+    render(); cargar();
   } catch (e) { alert('No se pudo guardar.\n\n' + e.message); }
   setGuardando(false);
 }
