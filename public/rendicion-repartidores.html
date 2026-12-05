@@ -629,7 +629,9 @@ function armarResumen(cod) {
       P = (!g.diferenciaOk && Math.abs(S - A) >= 0.01) ? r2(S - A) : 0;   // lo pendiente del grupo
     }
     var notaG = g.nota || cs.map(function (c) { return notaDe(c.key); }).filter(Boolean).join(' · ');
-    if (cs.some(function (c) { return c.tipo === 'ANTICIPO'; })) {
+    // Con anticipos, o con clientes asignados / parcial (aunque no tenga anticipos): va a
+    // "Faltantes con transferencias" desglosado (faltante, anticipos, faltante de abonar, diferencia)
+    if (cs.some(function (c) { return c.tipo === 'ANTICIPO'; }) || tieneClientes(g) || Number(g.parcial)) {
       var ord = cs.filter(function (c) { return c.tipo !== 'ANTICIPO'; }).sort(porFecha)
         .concat(cs.filter(function (c) { return c.tipo === 'ANTICIPO'; }).sort(porFecha));
       if (P && !A) noInc.push({ grupo: ord, neto: S, nota: notaG, fecha: ord[0].fecha, clientes: cliG });   // pendiente entero: va abajo
@@ -694,7 +696,8 @@ function renderResumen(rep, e) {
     var etq = function (v) { return Math.abs(v) < 0.01 ? '' : v > 0 ? 'FALTANTE' : 'SOBRANTE'; };
     R.conAnt.forEach(function (x, i) {
       izq += (i ? '<tr class="rs-sep"><td colspan="4"></td></tr>' : '') + x.items.map(filaComp).join('')
-        + '<tr class="rs-neto"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-etq">' + (x.pend ? '' : etq(x.neto)) + '</td></tr>'
+        + (x.items.length === 1 && x.pend ? '' :   // con un solo comprobante el subtotal repetiría el mismo importe
+          '<tr class="rs-neto"><td></td><td></td><td class="num">' + fmtRs(x.neto) + '</td><td class="rs-etq">' + (x.pend ? '' : etq(x.neto)) + '</td></tr>')
         + (x.pend ? '<tr class="rs-pend"><td colspan="2">Faltante de abonar (ver abajo)</td><td class="num">' + fmtRs(-x.pend) + '</td><td></td></tr>'
           + '<tr class="rs-neto"><td></td><td></td><td class="num">' + fmtRs(x.incl) + '</td><td class="rs-etq">' + etq(x.incl) + '</td></tr>' : '');
     });
