@@ -2297,7 +2297,7 @@ async function syncRepartidoresDesdeChess(rows) {
   return { nuevos, total: vistos.size };
 }
 
-async function descargarFilasSaldosChess() {
+async function chessLogin() {
   const chessUser = process.env.CHESS_USER || 'aldana';
   const chessPass = process.env.CHESS_PASS;
   if (!chessPass) throw new Error('Credenciales Chess no configuradas (CHESS_PASS)');
@@ -2308,6 +2308,49 @@ async function descargarFilasSaldosChess() {
   }, loginBody);
   const cookies = (loginRes.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
   if (!cookies.includes('JSESSIONID')) throw new Error('Login Chess fallido');
+  return { cookies, chessUser };
+}
+
+// Padrón completo de clientes de Chess (todos, tengan o no saldo), con la misma búsqueda que usa
+// el maestro de clientes de Chess (clientes/buscarCliente), de a páginas. Devuelve { codigo: nombre }.
+async function descargarPadronClientesChess() {
+  const { cookies, chessUser } = await chessLogin();
+  const padron = {};
+  const top = 500;
+  let total = null, pagina = 0, piSuc = 'null', primeraRespuesta = '';
+  for (let skip = 0; pagina < 200; skip += top, pagina++) {
+    const qs = querystring.stringify({ pcFil: '', piSuc, piSkip: skip, piTop: top, pcOrd: '', plAnu: 'false', pcUsu: chessUser, plRet: 'true' });
+    const r = await httpsRequest({
+      hostname: 'delpalacio.chesserp.com', path: '/AR459/web/api/clientes/buscarCliente?' + qs, method: 'GET',
+      headers: { 'Cookie': cookies, 'Referer': 'https://delpalacio.chesserp.com/AR459/', 'Accept': 'application/json, text/plain, */*' }
+    });
+    let j = null;
+    try { j = JSON.parse(r.body); } catch (e) { }
+    const arr = (j && j.dsClientes && j.dsClientes.eClientes) || [];
+    if (!pagina) primeraRespuesta = String(r.body || '').slice(0, 300);
+    if (!arr.length && !pagina && piSuc === 'null') { piSuc = '0'; skip -= top; pagina--; continue; }   // reintento con sucursal 0
+    if (total === null) total = Number(j && j.piRec) || 0;
+    for (const c of arr) {
+      const cod = String(c.idcliente == null ? '' : c.idcliente).trim().replace(/^0+/, '');
+      const nom = String(c.nomcli || c.razsoc || '').trim();
+      if (cod && nom) padron[cod] = nom;
+    }
+    if (arr.length < top || (total && skip + top >= total)) break;
+  }
+  return { padron, total, cantidad: Object.keys(padron).length, primeraRespuesta };
+}
+
+async function actualizarPadronClientes() {
+  const r = await descargarPadronClientesChess();
+  if (!r.cantidad) throw new Error('Chess no devolvió clientes: ' + r.primeraRespuesta);
+  const padron = await repLeer('clientesChess', {});
+  Object.assign(padron, r.padron);   // el nombre de Chess pisa al escrito a mano
+  await repGuardar('clientesChess', padron);
+  return { total: r.total, cargados: r.cantidad, padron: Object.keys(padron).length };
+}
+
+async function descargarFilasSaldosChess() {
+  const { cookies } = await chessLogin();
   const dataRes = await httpsRequest({
     hostname: 'delpalacio.chesserp.com',
     path: '/AR459/web/api/saldoTotalDeudores/exportarExcel?pcEmp=0&pcSucur=1,%202&piLineaCredito=1&pdFecsal=null&pcDocs=-1&plactual=true&plDet=true&plApertura=false',
@@ -2348,6 +2391,11 @@ async function recordarNombres(cls) {
   for (const c of nuevos) if (!padron[c.cliente]) { padron[c.cliente] = c.nombre; cambio = true; }
   if (cambio) await repGuardar('clientesChess', padron);
 }
+
+app.post('/api/repartidores/padron-clientes', async (req, res) => {
+  try { res.json({ ok: true, ...(await actualizarPadronClientes()) }); }
+  catch (err) { console.error('padron clientes:', err.message); res.status(500).json({ error: err.message }); }
+});
 
 app.get('/api/repartidores/clientes-chess', async (req, res) => {
   try { res.json(await repLeer('clientesChess', {})); }
@@ -2666,6 +2714,13 @@ cron.schedule('0 10-22 * * *', async () => {
   const arHour = new Date().getUTCHours() - 3;
   console.log(`[chess-cron] Cron disparado — ${arHour}:00 AR`);
   try { await autoSyncChessCC(); } catch(e) { console.error('[chess-cron] Error cron:', e.message); }
+});
+
+// Padrón completo de clientes de Chess para Rendición repartidores: una vez por día, 7:30 AR (10:30 UTC)
+cron.schedule('30 10 * * *', async () => {
+  if (!process.env.CHESS_PASS) return;
+  try { const r = await actualizarPadronClientes(); console.log('[padron-clientes] OK — ' + r.cargados + ' clientes de Chess'); }
+  catch (e) { console.error('[padron-clientes] Error:', e.message); }
 });
 
 const PORT = process.env.PORT || 3000;

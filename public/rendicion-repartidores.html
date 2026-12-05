@@ -954,7 +954,7 @@ function modalClientes(op) {
         var inpN = cuerpo.querySelector('input[data-i="' + i + '"][data-c="nombre"]');
         if (!filas[i].nombre || filas[i]._auto) {
           filas[i].nombre = nom; filas[i]._auto = !!nom;
-          if (inpN) { inpN.value = nom; inpN.placeholder = cod && !nom ? 'No está en Chess: escribí el nombre' : 'Nombre'; }
+          if (inpN) { inpN.value = nom; inpN.placeholder = cod && !nom ? 'No lo encontré en Chess: escribí el nombre' : 'Nombre'; }
         }
       }
       if (c === 'nombre') filas[i]._auto = false;
