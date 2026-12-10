@@ -124,6 +124,19 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F0EEEb;color:#18181A;m
       </div>
     </a>
 
+    <!-- PÓLIZAS -->
+    <a href="/polizas" class="modulo-card" id="card-polizas">
+      <span class="modulo-badge badge-activo">Activo</span>
+      <div class="modulo-icon" style="background:#EDE9FE">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5B21B6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+      </div>
+      <div class="modulo-nombre">Pólizas</div>
+      <div class="modulo-desc">Seguros de la empresa: vigencia, vencimientos y estado de cada póliza.</div>
+      <div class="modulo-arrow">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+    </a>
+
     <!-- CALENDARIO DE TAREAS -->
     <a href="/tareas" class="modulo-card">
       <span class="modulo-badge badge-activo">Activo</span>
@@ -144,6 +157,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F0EEEb;color:#18181A;m
 const userData = JSON.parse(sessionStorage.getItem('user') || 'null');
 if (!userData) { window.location.href = '/'; }
 if (userData.rol !== 'admin' && !(userData.modulos && userData.modulos['administracion'])) { window.location.href = '/panel'; }
+
+if (userData.rol !== 'admin' && !(userData.modulos && userData.modulos['polizas'])) document.getElementById('card-polizas').style.display = 'none';
 
 document.getElementById('user-nombre').textContent = userData.nombre || userData.username;
 document.getElementById('user-avatar').textContent = (userData.nombre || userData.username).charAt(0).toUpperCase();

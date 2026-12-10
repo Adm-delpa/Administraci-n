@@ -2209,6 +2209,7 @@ app.get('/presupuesto', (req, res) => res.sendFile(path.join(__dirname, 'public'
 app.get('/asistencia', (req, res) => res.sendFile(path.join(__dirname, 'public', 'asistencia.html')));
 app.get('/bancos', (req, res) => res.sendFile(path.join(__dirname, 'public', 'bancos.html')));
 app.get('/rendicion-repartidores', (req, res) => res.sendFile(path.join(__dirname, 'public', 'rendicion-repartidores.html')));
+app.get('/polizas', (req, res) => res.sendFile(path.join(__dirname, 'public', 'polizas.html')));
 
 // ── RENDICIÓN DE REPARTIDORES ───────────────────────────────────────────────
 // Guarda los comprobantes de cada repartidor (cliente en Chess) en cada sync y
