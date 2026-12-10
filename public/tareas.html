@@ -121,11 +121,6 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F0EEEb;color:#18181A;m
 .metric-val{font-size:26px;font-weight:700;color:#18181A}
 .metric-sub{font-size:11px;color:#9896A0;margin-top:2px}
 
-/* PERSONA TOGGLE */
-.persona-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1rem}
-.persona-tab{padding:.4rem .9rem;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;border:1.5px solid #DDDBD6;background:#fff;cursor:pointer;color:#56555A;border-radius:20px;transition:all .15s}
-.persona-tab:hover,.persona-tab.active{background:#1E6FD9;color:#fff;border-color:#1E6FD9}
-
 /* EMPTY STATE */
 .empty{text-align:center;padding:3rem 1rem;color:#9896A0;font-size:13px}
 .empty svg{display:block;margin:0 auto 1rem;opacity:.3}
@@ -166,7 +161,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .cal-day{border-color:#E9E8E4;border-radius:10px;min-width:0}
 .cal-task{font-size:11px;border-radius:6px;cursor:default}
 .metric-card{border-color:#E9E8E4;border-radius:14px}
-.persona-tab{border:1px solid #DDDBD6}
 
 .avance{background:#fff;border:1px solid #E9E8E4;border-radius:14px;padding:1rem 1.25rem;margin-bottom:1.25rem}
 .avance-txt{display:flex;justify-content:space-between;font-size:14px;margin-bottom:10px;color:#6B6A70}
@@ -286,7 +280,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
       <div class="h-sec-tareas">🔍 Filtros y búsqueda</div>
       <ul style="color:#56555A;padding-left:1.25rem;margin-bottom:1.25rem">
-        <li style="margin-bottom:.35rem"><strong>Personas</strong> — cada usuario ve solo sus tareas y las de "Cualquiera". Los administradores arrancan en <em>Mis tareas</em> y pueden elegir otra persona o ver todas. <em>Cualquiera</em> muestra solo las tareas sin responsable fijo; elegir una persona muestra las suyas más las de "Cualquiera".</li>
+        <li style="margin-bottom:.35rem"><strong>Tus tareas</strong> — cada usuario ve solo las suyas y las de "Cualquiera". Si asignás una a otra persona, deja de aparecer en tu lista.</li>
         <li style="margin-bottom:.35rem"><strong>Categoría</strong> — mostrá solo las tareas de una categoría específica.</li>
         <li style="margin-bottom:.35rem"><strong>Estado</strong> — tocá Atrasadas, Para hoy, Próximas o Hechas hoy; el número indica cuántas hay. Las de única vez hechas otro día quedan en Finalizadas.</li>
         <li><strong>Buscador</strong> — escribí parte del nombre de la tarea para encontrarla rápidamente.</li>
@@ -297,8 +291,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
       <div class="h-sec-tareas">📊 Productividad e Historial</div>
       <ul style="color:#56555A;padding-left:1.25rem;margin-bottom:0">
-        <li style="margin-bottom:.35rem"><strong>Productividad</strong> — estadísticas de cumplimiento por período. Cada usuario ve las suyas; los administradores, las de todos.</li>
-        <li><strong>Historial</strong> — registro de las tareas que hiciste, con fecha, hora y si fue a tiempo. Los administradores pueden ver el de cualquier persona y borrar el historial desde esta sección.</li>
+        <li style="margin-bottom:.35rem"><strong>Productividad</strong> — estadísticas de cumplimiento por período. Cada usuario ve las suyas.</li>
+        <li><strong>Historial</strong> — registro de las tareas que hiciste, con fecha, hora y si fue a tiempo. Los administradores pueden borrar desde esta sección el historial de todas las personas.</li>
       </ul>
 
     </div>
@@ -342,9 +336,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
     <!-- FILTROS -->
     <div class="toolbar" id="filtros-lista">
-      <select id="fil-persona" onchange="renderTareas();renderCalendario()">
-        <option value="">Todas las personas</option>
-      </select>
       <select id="fil-categoria" onchange="renderTareas()">
         <option value="">Todas las categorías</option>
       </select>
@@ -373,7 +364,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
   <!-- TAB PRODUCTIVIDAD -->
   <div class="tab-panel" id="tab-productividad">
-    <div class="persona-tabs" id="persona-tabs"></div>
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:1.25rem">
       <button class="btn-secondary btn-sm" onclick="prodPrev()">‹ Mes anterior</button>
       <div style="font-size:15px;font-weight:700" id="prod-mes-title"></div>
@@ -390,9 +380,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <!-- TAB HISTORIAL -->
   <div class="tab-panel" id="tab-historial">
     <div class="toolbar" style="margin-bottom:1rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-      <select id="hist-persona" onchange="cargarHistorial()">
-        <option value="">Todas las personas</option>
-      </select>
       <input type="date" id="hist-desde" onchange="cargarHistorial()" placeholder="Desde">
       <input type="date" id="hist-hasta" onchange="cargarHistorial()" placeholder="Hasta">
       <button id="btn-borrar-historial" style="display:none;margin-left:auto;background:#FEE2E2;color:#991B1B;border:1px solid #FECACA;border-radius:6px;padding:5px 14px;font-size:12px;font-weight:600;cursor:pointer" onclick="borrarHistorial()">Borrar historial</button>
@@ -533,8 +520,6 @@ document.getElementById('rol-badge').textContent = userData.rol === 'admin' ? 'A
 document.getElementById('rol-badge').className = 'rol-badge ' + (userData.rol === 'admin' ? 'rol-admin' : 'rol-vista');
 const esAdmin = userData.rol === 'admin';
 if (esAdmin) document.getElementById('btn-borrar-historial').style.display = 'block';
-// Solo un admin puede mirar tareas de otras personas
-if (!esAdmin) ['fil-persona', 'hist-persona', 'persona-tabs'].forEach(id => document.getElementById(id).style.display = 'none');
 const qUsuario = 'usuario=' + encodeURIComponent(userData.username);
 
 let tareas = [];
@@ -553,7 +538,6 @@ let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
 
 // Prod state
-let prodPersona = userData.username;
 let prodYear = new Date().getFullYear();
 let prodMonth = new Date().getMonth();
 
@@ -572,8 +556,7 @@ function switchSubtab(id, btn) {
   btn.classList.add('active');
   document.getElementById('subtab-lista').style.display = id === 'lista' ? '' : 'none';
   document.getElementById('subtab-calendario').style.display = id === 'calendario' ? '' : 'none';
-  // En el calendario solo aplica el filtro de persona
-  ['fil-categoria', 'fil-buscar'].forEach(f => document.getElementById(f).style.display = id === 'lista' ? '' : 'none');
+  document.getElementById('filtros-lista').style.display = id === 'lista' ? '' : 'none';
   if (id === 'calendario') renderCalendario();
 }
 
@@ -587,31 +570,10 @@ async function cargarUsuarios() {
   try {
     const r = await fetch('/api/usuarios/con-acceso/administracion');
     usuarios = await r.json();
-    // Llenar selects de persona
-    ['fil-persona', 'hist-persona'].forEach(id => {
-      const sel = document.getElementById(id);
-      if (!sel) return;
-      const cur = sel.value;
-      while (sel.options.length > 1) sel.remove(1);
-      // Arranca siempre en lo propio
-      sel.add(new Option(id === 'fil-persona' ? 'Mis tareas' : 'Yo', userData.username), 0);
-      if (id === 'fil-persona') sel.add(new Option('Cualquiera', 'cualquiera'));
-      usuarios.forEach(u => {
-        if (u.username === userData.username) return;
-        const o = new Option(u.nombre || u.username, u.username);
-        sel.add(o);
-      });
-      sel.value = cur || userData.username;
-    });
     // Responsable en modal
     const selResp = document.getElementById('t-responsable');
     while (selResp.options.length > 1) selResp.remove(1);
     usuarios.forEach(u => selResp.add(new Option(u.nombre || u.username, u.username)));
-    // Persona tabs productividad
-    const tabs = document.getElementById('persona-tabs');
-    tabs.innerHTML = usuarios.map(u =>
-      `<button class="persona-tab ${u.username === prodPersona ? 'active' : ''}" onclick="setProdPersona('${u.username}',this)">${u.nombre || u.username}</button>`
-    ).join('');
   } catch(e) {}
 }
 
@@ -744,12 +706,6 @@ function grupoTarea(t) {
   return cls === 'badge-atrasado' ? 'atrasada' : cls === 'badge-vence-hoy' ? 'hoy' : 'prox';
 }
 
-// Las de una persona más las de "Cualquiera"
-function matchPersona(t, persona) {
-  if (!persona || t.responsable === 'cualquiera') return true;
-  return t.responsable === persona;
-}
-
 // ── RENDER TABLA ──
 const TIPOS = { diaria: 'Diaria', semanal: 'Semanal', mensual: 'Mensual', unica: 'Única vez' };
 const ICO_CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -759,13 +715,11 @@ function nombreUsuario(u) { return usuarios.find(x => x.username === u)?.nombre 
 function fechaCorta(f) { return f.slice(8,10) + '/' + f.slice(5,7) + '/' + f.slice(0,4); }
 
 function renderTareas() {
-  const filPersona = document.getElementById('fil-persona').value;
   const filCat = document.getElementById('fil-categoria').value;
   const filBuscar = (document.getElementById('fil-buscar').value || '').toLowerCase().trim();
 
   const porGrupo = { atrasada: [], hoy: [], prox: [], hecho: [], final: [] };
   tareas.forEach(t => {
-    if (!matchPersona(t, filPersona)) return;
     if (filCat && String(t.categoria_id) !== filCat) return;
     if (filBuscar && !t.nombre.toLowerCase().includes(filBuscar)) return;
     porGrupo[grupoTarea(t)].push(t);
@@ -945,6 +899,8 @@ async function guardarTarea() {
     if (!r.ok) { const d = await r.json(); showModalMsg('msg-err', d.error || 'Error.'); return; }
     cerrarModal();
     await cargarTareas();
+    // Las asignadas a otra persona no quedan en la lista propia
+    if (payload.responsable !== 'cualquiera' && payload.responsable !== userData.username) avisar('Tarea guardada y asignada a ' + nombreUsuario(payload.responsable) + '.');
   } catch(e) { showModalMsg('msg-err', 'Error de conexión.'); }
 }
 
@@ -988,7 +944,7 @@ function renderCalendario() {
   const prevDays = new Date(calYear, calMonth, 0).getDate();
 
   // tareas mensuales
-  const mensuales = tareas.filter(t => t.tipo === 'mensual' && t.dia_del_mes && matchPersona(t, document.getElementById('fil-persona').value));
+  const mensuales = tareas.filter(t => t.tipo === 'mensual' && t.dia_del_mes);
 
   // Celdas del mes anterior
   for (let i = 0; i < firstDay; i++) {
@@ -1022,7 +978,7 @@ function calNext() { if (calMonth === 11) { calMonth = 0; calYear++; } else calM
 
 // ── BORRAR HISTORIAL ──
 async function borrarHistorial() {
-  if (!confirm('¿Borrar todo el historial de tareas? Esta acción no se puede deshacer.')) return;
+  if (!confirm('¿Borrar todo el historial de tareas, el de todas las personas? Esta acción no se puede deshacer.')) return;
   try {
     const r = await fetch('/api/tareas/historial', { method: 'DELETE' });
     if (!r.ok) throw new Error();
@@ -1032,11 +988,9 @@ async function borrarHistorial() {
 
 // ── HISTORIAL ──
 async function cargarHistorial() {
-  const persona = document.getElementById('hist-persona').value;
   const desde = document.getElementById('hist-desde').value;
   const hasta = document.getElementById('hist-hasta').value;
   const params = new URLSearchParams({ usuario: userData.username });
-  if (persona) params.set('persona', persona);
   if (desde) params.set('desde', desde);
   if (hasta) params.set('hasta', hasta);
   const tbody = document.getElementById('hist-tbody');
@@ -1063,13 +1017,6 @@ async function cargarHistorial() {
 }
 
 // ── PRODUCTIVIDAD ──
-function setProdPersona(username, btn) {
-  prodPersona = username;
-  document.querySelectorAll('.persona-tab').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  cargarProductividad();
-}
-
 function prodPrev() { if (prodMonth === 0) { prodMonth = 11; prodYear--; } else prodMonth--; cargarProductividad(); }
 function prodNext() { if (prodMonth === 11) { prodMonth = 0; prodYear++; } else prodMonth++; cargarProductividad(); }
 
@@ -1080,7 +1027,7 @@ async function cargarProductividad() {
   const lastDay = new Date(prodYear, prodMonth+1, 0).getDate();
   const hasta = `${prodYear}-${String(prodMonth+1).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`;
   try {
-    const r = await fetch(`/api/tareas/historial?${qUsuario}&persona=${encodeURIComponent(prodPersona)}&desde=${desde}&hasta=${hasta}`);
+    const r = await fetch(`/api/tareas/historial?${qUsuario}&desde=${desde}&hasta=${hasta}`);
     const rows = await r.json();
     const completadas = rows.length;
     const atiempo = rows.filter(r => r.a_tiempo).length;

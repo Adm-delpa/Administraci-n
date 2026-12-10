@@ -1049,7 +1049,8 @@ function tareasProximaFecha(tarea, hoy) {
   return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(dia, ultimoDia)).padStart(2,'0')}`;
 }
 
-// Cada usuario ve sus tareas y las de "cualquiera"; solo un admin puede ver las de otros
+// Todos (también los admin) ven solo sus tareas y las de "cualquiera".
+// El admin solo tiene permiso extra para desmarcar lo que marcó otro.
 async function tareasEsAdmin(username) {
   const r = await pool.query('SELECT rol FROM usuarios WHERE username=$1', [username]);
   return r.rows.length > 0 && r.rows[0].rol === 'admin';
@@ -1084,13 +1085,11 @@ app.get('/api/tareas/historial', async (req, res) => {
   const { usuario, desde, hasta } = req.query;
   if (!usuario) return res.status(400).json({ error: 'Falta usuario' });
   try {
-    const persona = await tareasEsAdmin(usuario) ? req.query.persona : usuario;
-    let where = [];
-    let params = [];
-    if (persona) { params.push(persona); where.push(`h.persona=$${params.length}`); }
+    let where = ['h.persona=$1'];
+    let params = [usuario];
     if (desde) { params.push(desde); where.push(`h.fecha >= $${params.length}`); }
     if (hasta) { params.push(hasta); where.push(`h.fecha <= $${params.length}`); }
-    const whereClause = where.length ? 'WHERE ' + where.join(' AND ') : '';
+    const whereClause = 'WHERE ' + where.join(' AND ');
     const r = await pool.query(`
       SELECT h.*, tc.nombre AS categoria_nombre, tc.color AS categoria_color
       FROM tareas_historial h
@@ -1136,12 +1135,11 @@ app.get('/api/tareas/atrasadas/count', async (req, res) => {
   } catch(e) { res.status(500).json({ error: 'Error' }); }
 });
 
-// GET tareas del usuario (un admin recibe todas y filtra en pantalla)
+// GET tareas del usuario
 app.get('/api/tareas', async (req, res) => {
   const { usuario } = req.query;
   if (!usuario) return res.status(400).json({ error: 'Falta usuario' });
   try {
-    const verTodas = await tareasEsAdmin(usuario);
     const hoy = tareasHoy();
     const tareas = await pool.query(`
       SELECT t.*,
@@ -1158,11 +1156,11 @@ app.get('/api/tareas', async (req, res) => {
         ORDER BY fecha DESC, hora DESC
         LIMIT 1
       ) ult ON true
-      WHERE $1 OR t.responsable IN ('cualquiera', $2)
+      WHERE t.responsable IN ('cualquiera', $1)
       ORDER BY
         CASE t.prioridad WHEN 'Alta' THEN 1 WHEN 'Media' THEN 2 ELSE 3 END,
         t.nombre ASC
-    `, [verTodas, usuario]);
+    `, [usuario]);
 
     const subtareas = await pool.query(`
       SELECT s.*, COALESCE(e.completada, false) AS completada_hoy
