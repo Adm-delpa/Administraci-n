@@ -130,7 +130,84 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F0EEEb;color:#18181A;m
 .empty{text-align:center;padding:3rem 1rem;color:#9896A0;font-size:13px}
 .empty svg{display:block;margin:0 auto 1rem;opacity:.3}
 
-@media(max-width:700px){.topbar{padding:.75rem 1rem}.tbl{font-size:11px}}
+/* ESTILO MODERNO */
+body{background:#F6F6F4}
+.page{max-width:960px;padding:1.75rem 1.25rem 3rem}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #1E6FD9;outline-offset:2px}
+.encabezado{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;flex-wrap:wrap;gap:12px}
+.encabezado h1{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.encabezado p{font-size:14px;color:#6B6A70;margin-top:2px}
+.btn-primary,.btn-secondary,.btn-danger{border-radius:10px;font-weight:600}
+.btn-primary{padding:.65rem 1.2rem}
+.btn-sm{font-size:12px;padding:.45rem .85rem;border-radius:8px}
+.tabs{border-bottom:1px solid #E4E3DF;gap:20px}
+.tab-btn{padding:.6rem 0;font-size:14px;color:#6B6A70;margin-bottom:-1px;border-radius:0}
+.tab-btn:hover,.tab-btn.active{background:none}
+.subtabs{display:inline-flex;gap:2px;background:#E9E8E4;border-radius:10px;padding:3px}
+.subtab-btn{border:none;background:none;border-radius:8px;padding:.4rem 1rem;font-size:13px}
+.subtab-btn:hover{background:none;color:#18181A}
+.subtab-btn.active{background:#fff;color:#18181A}
+.toolbar select,.toolbar input,.field input,.field select,.field textarea{border:1px solid #DDDBD6;border-radius:10px}
+.toolbar select,.toolbar input{padding:.55rem .8rem;font-size:13px;max-width:100%}
+#fil-buscar{flex:1;min-width:180px}
+.card{border-color:#E9E8E4;border-radius:14px;overflow-x:auto}
+.tbl{font-size:13px}
+.tbl th{font-size:12px;text-transform:none;letter-spacing:0;font-weight:600;color:#6B6A70;border-bottom:1px solid #E9E8E4}
+.badge{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px}
+.badge-tipo{background:#F0F0ED;color:#56555A;text-transform:capitalize}
+.modal{border-radius:18px}
+.modal-title{font-size:18px}
+.field label,.metric-label{font-size:13px;text-transform:none;letter-spacing:0;color:#56555A}
+.toggle-group{border:none;background:#E9E8E4;border-radius:10px;padding:3px}
+.toggle-btn{background:none;border-radius:8px}
+.toggle-btn.active{background:#fff;color:#0D4FA0}
+.cal-nav button{border:1px solid #DDDBD6;border-radius:10px}
+.cal-header{font-size:12px;text-transform:none;letter-spacing:0;font-weight:600}
+.cal-day{border-color:#E9E8E4;border-radius:10px;min-width:0}
+.cal-task{font-size:11px;border-radius:6px;cursor:default}
+.metric-card{border-color:#E9E8E4;border-radius:14px}
+.persona-tab{border:1px solid #DDDBD6}
+
+.avance{background:#fff;border:1px solid #E9E8E4;border-radius:14px;padding:1rem 1.25rem;margin-bottom:1.25rem}
+.avance-txt{display:flex;justify-content:space-between;font-size:14px;margin-bottom:10px;color:#6B6A70}
+.avance-txt strong{color:#18181A;font-weight:600}
+.avance-barra{height:8px;border-radius:999px;background:#ECEBE7;overflow:hidden}
+.avance-barra div{height:100%;width:0;background:#1E6FD9;border-radius:999px;transition:width .3s}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1.25rem}
+.chip{font-family:inherit;font-size:13px;font-weight:500;padding:7px 14px;border-radius:999px;border:1px solid #DDDBD6;background:#fff;color:#56555A;cursor:pointer}
+.chip:hover{border-color:#1E6FD9}
+.chip[aria-pressed=true]{background:#DCEAFB;border-color:#DCEAFB;color:#0D4FA0;font-weight:600}
+.grupo{margin-bottom:1.5rem}
+.grupo h2{font-size:14px;font-weight:600;color:#56555A;margin-bottom:8px}
+.grupo.atrasada h2{color:#A32020}
+.fila{display:flex;align-items:flex-start;gap:12px;padding:13px 16px;border-top:1px solid #F0F0ED}
+.fila:first-child{border-top:none}
+.fila:hover{background:#FBFBFA}
+.check{width:26px;height:26px;flex-shrink:0;border-radius:50%;border:2px solid #C4C2BC;background:#fff;color:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;margin-top:5px;transition:all .15s}
+.check:hover{border-color:#1E6FD9;color:#1E6FD9}
+.check.on{background:#12805C;border-color:#12805C;color:#fff}
+.check:disabled{cursor:default;opacity:.55}
+.check:not(.on):disabled{background:#ECEBE7;border-color:#ECEBE7;color:#8A8891}
+.fila-txt{flex:1;min-width:0}
+.fila-btn{display:block;width:100%;text-align:left;background:none;border:none;font-family:inherit;cursor:pointer;padding:0;color:#18181A}
+.fila-nombre{font-size:15px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+.fila-nombre svg{color:#C23030;vertical-align:-2px;margin-right:5px}
+.fila.hecho .fila-nombre{color:#6B6A70;text-decoration:line-through}
+.fila-sub{font-size:13px;color:#6B6A70;line-height:1.5;margin-top:1px}
+.punto{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.fila-det{font-size:13px;color:#56555A;line-height:1.6;margin-top:8px;overflow-wrap:anywhere}
+.fila-det p{white-space:pre-line;margin-bottom:6px}
+.fila-acc{display:flex;gap:8px;margin-top:10px}
+.fila-der{display:flex;align-items:center;gap:10px;flex-shrink:0;margin-top:6px}
+.aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#18181A;color:#fff;font-size:13px;padding:11px 18px;border-radius:10px;z-index:200;display:none;max-width:90vw}
+@media(max-width:700px){
+  .topbar{padding:.75rem 1rem}
+  .page{padding:1.25rem 1rem 2.5rem}
+  .fila{padding:12px;gap:10px}
+  .toolbar select{flex:1 1 40%;min-width:0}
+  .cal-grid{gap:2px}.cal-day{padding:3px;min-height:60px;border-radius:6px}.cal-task{font-size:10px;padding:2px 3px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -184,14 +261,14 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F0EEEb;color:#18181A;m
         <li style="margin-bottom:.35rem"><strong>Tipo</strong> — Diaria (se repite todos los días hábiles) o Mensual (se realiza una vez por mes).</li>
         <li style="margin-bottom:.35rem"><strong>Fecha de inicio</strong> — a partir de cuándo la tarea debe aparecer en la lista.</li>
         <li style="margin-bottom:.35rem"><strong>Categoría</strong> — agrupación opcional. Se pueden crear categorías nuevas desde el mismo modal.</li>
-        <li><strong>Descripción / Indicaciones</strong> — instrucciones detalladas opcionales para quien realice la tarea.</li>
+        <li><strong>Descripción / Indicaciones</strong> — instrucciones opcionales para quien realice la tarea. Se ven tocando la tarea en la lista, donde también está Editar.</li>
       </ul>
 
       <div class="h-sec-tareas">✅ Marcar como hecha</div>
-      <p style="color:#56555A;margin-bottom:.5rem">Hacé clic en <strong>✓ Marcar hecho</strong> en la fila de la tarea. El sistema registra quién la completó, a qué hora y si fue a tiempo o con atraso.</p>
+      <p style="color:#56555A;margin-bottom:.5rem">Tocá el <strong>círculo</strong> a la izquierda de la tarea. Si te equivocaste, volvé a tocarlo el mismo día para desmarcarla. El sistema registra quién la completó, a qué hora y si fue a tiempo o con atraso.</p>
       <ul style="color:#56555A;padding-left:1.25rem;margin-bottom:1.25rem">
-        <li style="margin-bottom:.35rem"><strong>Tarea diaria:</strong> una vez marcada hecha, el botón desaparece y la tarea muestra la próxima fecha (mañana o el lunes si hoy es sábado). Al día siguiente vuelve a aparecer lista para marcar.</li>
-        <li><strong>Tarea mensual:</strong> una vez marcada en el mes, el botón desaparece hasta el mes siguiente. A partir del 1º del mes nuevo ya se puede volver a marcar, sin importar el día de vencimiento.</li>
+        <li style="margin-bottom:.35rem"><strong>Tarea diaria:</strong> una vez marcada pasa a Hechas hoy. Al día hábil siguiente vuelve a aparecer lista para marcar.</li>
+        <li><strong>Tarea mensual:</strong> una vez marcada en el mes, el círculo queda bloqueado hasta el mes siguiente. A partir del 1º del mes nuevo ya se puede volver a marcar, sin importar el día de vencimiento.</li>
       </ul>
 
       <div class="h-sec-tareas">🏷 Estados de las tareas</div>
@@ -200,18 +277,18 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F0EEEb;color:#18181A;m
           <thead><tr style="background:#F8F7F5"><th style="padding:.5rem .75rem;text-align:left;font-weight:700;color:#56555A">Estado</th><th style="padding:.5rem .75rem;text-align:left;font-weight:700;color:#56555A">Significado</th></tr></thead>
           <tbody>
             <tr style="border-top:1px solid #F0EEEB"><td style="padding:.45rem .75rem;font-weight:600">🟡 Vence hoy</td><td style="padding:.45rem .75rem;color:#56555A">La tarea debe realizarse hoy</td></tr>
-            <tr style="border-top:1px solid #F0EEEB;background:#FAFAF9"><td style="padding:.45rem .75rem;font-weight:600">🔵 Vence mañana / Vence en Nd</td><td style="padding:.45rem .75printed;color:#56555A">Ya fue hecha — muestra cuándo toca la próxima</td></tr>
+            <tr style="border-top:1px solid #F0EEEB;background:#FAFAF9"><td style="padding:.45rem .75rem;font-weight:600">🔵 En N días</td><td style="padding:.45rem .75printed;color:#56555A">Falta para el vencimiento</td></tr>
             <tr style="border-top:1px solid #F0EEEB"><td style="padding:.45rem .75rem;font-weight:600">⚪ Pendiente</td><td style="padding:.45rem .75rem;color:#56555A">Todavía no empezó (fecha de inicio futura)</td></tr>
-            <tr style="border-top:1px solid #F0EEEB;background:#FAFAF9"><td style="padding:.45rem .75rem;font-weight:600">🔴 Atrasado Nd</td><td style="padding:.45rem .75rem;color:#56555A">No se realizó en los días hábiles indicados — N = días de atraso</td></tr>
+            <tr style="border-top:1px solid #F0EEEB;background:#FAFAF9"><td style="padding:.45rem .75rem;font-weight:600">🔴 Atrasada N días</td><td style="padding:.45rem .75rem;color:#56555A">No se realizó en los días hábiles indicados — N = días de atraso</td></tr>
           </tbody>
         </table>
       </div>
 
       <div class="h-sec-tareas">🔍 Filtros y búsqueda</div>
       <ul style="color:#56555A;padding-left:1.25rem;margin-bottom:1.25rem">
-        <li style="margin-bottom:.35rem"><strong>Personas</strong> — filtrá por responsable. <em>Cualquiera</em> muestra solo las tareas sin responsable fijo; elegir una persona muestra las suyas más las de "Cualquiera".</li>
+        <li style="margin-bottom:.35rem"><strong>Personas</strong> — cada usuario ve solo sus tareas y las de "Cualquiera". Los administradores arrancan en <em>Mis tareas</em> y pueden elegir otra persona o ver todas. <em>Cualquiera</em> muestra solo las tareas sin responsable fijo; elegir una persona muestra las suyas más las de "Cualquiera".</li>
         <li style="margin-bottom:.35rem"><strong>Categoría</strong> — mostrá solo las tareas de una categoría específica.</li>
-        <li style="margin-bottom:.35rem"><strong>Estado</strong> — filtrá por Pendientes, Atrasadas o Hechas hoy.</li>
+        <li style="margin-bottom:.35rem"><strong>Estado</strong> — tocá Atrasadas, Para hoy, Próximas o Hechas hoy; el número indica cuántas hay. Las de única vez hechas otro día quedan en Finalizadas.</li>
         <li><strong>Buscador</strong> — escribí parte del nombre de la tarea para encontrarla rápidamente.</li>
       </ul>
 
@@ -220,8 +297,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F0EEEb;color:#18181A;m
 
       <div class="h-sec-tareas">📊 Productividad e Historial</div>
       <ul style="color:#56555A;padding-left:1.25rem;margin-bottom:0">
-        <li style="margin-bottom:.35rem"><strong>Productividad</strong> — estadísticas de cumplimiento por persona y período.</li>
-        <li><strong>Historial</strong> — registro completo de todas las ejecuciones con fecha, hora, quién lo hizo y si fue a tiempo. Los administradores pueden borrar el historial desde esta sección.</li>
+        <li style="margin-bottom:.35rem"><strong>Productividad</strong> — estadísticas de cumplimiento por período. Cada usuario ve las suyas; los administradores, las de todos.</li>
+        <li><strong>Historial</strong> — registro de las tareas que hiciste, con fecha, hora y si fue a tiempo. Los administradores pueden ver el de cualquier persona y borrar el historial desde esta sección.</li>
       </ul>
 
     </div>
@@ -241,10 +318,10 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F0EEEb;color:#18181A;m
     <span>Calendario de Tareas</span>
   </div>
 
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:8px">
+  <div class="encabezado">
     <div>
-      <div style="font-size:22px;font-weight:700;color:#18181A;letter-spacing:-.02em">Calendario de Tareas</div>
-      <div style="font-size:13px;color:#9896A0;margin-top:.2rem">Gestión y seguimiento de tareas diarias y mensuales.</div>
+      <h1>Calendario de Tareas</h1>
+      <p id="fecha-hoy"></p>
     </div>
     <button class="btn-primary" onclick="abrirModal()">+ Nueva tarea</button>
   </div>
@@ -259,45 +336,28 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F0EEEb;color:#18181A;m
   <!-- TAB TAREAS -->
   <div class="tab-panel active" id="tab-tareas">
     <div class="subtabs">
-      <button class="subtab-btn active" onclick="switchSubtab('lista',this)">Lista por prioridad</button>
+      <button class="subtab-btn active" onclick="switchSubtab('lista',this)">Lista</button>
       <button class="subtab-btn" onclick="switchSubtab('calendario',this)">Calendario (mensuales)</button>
     </div>
 
     <!-- FILTROS -->
     <div class="toolbar" id="filtros-lista">
-      <select id="fil-persona" onchange="renderTareas()">
+      <select id="fil-persona" onchange="renderTareas();renderCalendario()">
         <option value="">Todas las personas</option>
       </select>
       <select id="fil-categoria" onchange="renderTareas()">
         <option value="">Todas las categorías</option>
       </select>
-      <select id="fil-estado" onchange="renderTareas()">
-        <option value="">Todos los estados</option>
-        <option value="pendiente">Pendientes</option>
-        <option value="atrasado">Atrasadas</option>
-        <option value="hecho">Hechas hoy</option>
-      </select>
-      <input type="text" id="fil-buscar" placeholder="Buscar tarea..." oninput="renderTareas()" style="padding:6px 10px;border:1px solid #DDDBD6;border-radius:6px;font-size:13px;font-family:inherit;min-width:180px">
+      <input type="text" id="fil-buscar" placeholder="Buscar tarea..." aria-label="Buscar tarea" oninput="renderTareas()">
     </div>
 
-    <div id="subtab-lista" class="card">
-      <table class="tbl">
-        <thead>
-          <tr>
-            <th>Prioridad</th>
-            <th>Tarea</th>
-            <th>Tipo</th>
-            <th>Categoría</th>
-            <th>Responsable</th>
-            <th>Estado</th>
-            <th>Último registro</th>
-            <th>Acciones</th>
-          </tr>
-        </thead>
-        <tbody id="tareas-tbody">
-          <tr><td colspan="8" class="empty">Cargando...</td></tr>
-        </tbody>
-      </table>
+    <div id="subtab-lista">
+      <div class="avance">
+        <div class="avance-txt"><strong id="avance-txt">Cargando...</strong><span id="avance-pct"></span></div>
+        <div class="avance-barra"><div id="avance-barra"></div></div>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div id="lista-tareas"></div>
     </div>
 
     <!-- CALENDAR VIEW -->
@@ -357,6 +417,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F0EEEb;color:#18181A;m
     </div>
   </div>
 </div>
+
+<div class="aviso" id="aviso" role="status"></div>
 
 <!-- MODAL NUEVA/EDITAR TAREA -->
 <div class="modal-overlay" id="modal-tarea">
@@ -469,14 +531,22 @@ document.getElementById('user-nombre').textContent = userData.nombre || userData
 document.getElementById('user-avatar').textContent = (userData.nombre || userData.username).charAt(0).toUpperCase();
 document.getElementById('rol-badge').textContent = userData.rol === 'admin' ? 'Admin' : 'Vista';
 document.getElementById('rol-badge').className = 'rol-badge ' + (userData.rol === 'admin' ? 'rol-admin' : 'rol-vista');
-if (userData.rol === 'admin') document.getElementById('btn-borrar-historial').style.display = 'block';
+const esAdmin = userData.rol === 'admin';
+if (esAdmin) document.getElementById('btn-borrar-historial').style.display = 'block';
+// Solo un admin puede mirar tareas de otras personas
+if (!esAdmin) ['fil-persona', 'hist-persona', 'persona-tabs'].forEach(id => document.getElementById(id).style.display = 'none');
+const qUsuario = 'usuario=' + encodeURIComponent(userData.username);
 
 let tareas = [];
 let categorias = [];
 let usuarios = [];
 let editingId = null;
 let tipoActual = 'diaria';
-const hoy = new Date().toISOString().slice(0, 10);
+// Fecha de hoy en hora argentina (YYYY-MM-DD)
+function fechaHoy() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+let hoy = fechaHoy();
 
 // Cal state
 let calYear = new Date().getFullYear();
@@ -502,7 +572,8 @@ function switchSubtab(id, btn) {
   btn.classList.add('active');
   document.getElementById('subtab-lista').style.display = id === 'lista' ? '' : 'none';
   document.getElementById('subtab-calendario').style.display = id === 'calendario' ? '' : 'none';
-  document.getElementById('filtros-lista').style.display = id === 'lista' ? '' : 'none';
+  // En el calendario solo aplica el filtro de persona
+  ['fil-categoria', 'fil-buscar'].forEach(f => document.getElementById(f).style.display = id === 'lista' ? '' : 'none');
   if (id === 'calendario') renderCalendario();
 }
 
@@ -522,12 +593,15 @@ async function cargarUsuarios() {
       if (!sel) return;
       const cur = sel.value;
       while (sel.options.length > 1) sel.remove(1);
+      // Arranca siempre en lo propio
+      sel.add(new Option(id === 'fil-persona' ? 'Mis tareas' : 'Yo', userData.username), 0);
       if (id === 'fil-persona') sel.add(new Option('Cualquiera', 'cualquiera'));
       usuarios.forEach(u => {
+        if (u.username === userData.username) return;
         const o = new Option(u.nombre || u.username, u.username);
         sel.add(o);
       });
-      if (cur) sel.value = cur;
+      sel.value = cur || userData.username;
     });
     // Responsable en modal
     const selResp = document.getElementById('t-responsable');
@@ -559,11 +633,14 @@ async function cargarCategorias() {
 
 async function cargarTareas() {
   try {
-    const r = await fetch('/api/tareas');
+    const r = await fetch('/api/tareas?' + qUsuario);
+    if (!r.ok) throw new Error();
     tareas = await r.json();
+    hoy = fechaHoy(); // por si la página quedó abierta de un día para otro
     renderTareas();
   } catch(e) {
-    document.getElementById('tareas-tbody').innerHTML = '<tr><td colspan="8" class="empty">Error al cargar.</td></tr>';
+    document.getElementById('avance-txt').textContent = 'No se pudieron cargar las tareas';
+    document.getElementById('lista-tareas').innerHTML = '<div class="empty">Revisá la conexión y volvé a cargar la página.</div>';
   }
 }
 
@@ -598,6 +675,7 @@ function workingDaysLate(from, to) {
 }
 
 // ── ESTADO DE TAREA ──
+function dias(n) { return n + (n === 1 ? ' día' : ' días'); }
 function estadoTarea(t) {
   if (t.tipo === 'diaria') {
     if (t.ultimo_fecha === hoy) {
@@ -613,106 +691,148 @@ function estadoTarea(t) {
     if (base === hoy) return { label: 'Vence hoy', cls: 'badge-vence-hoy' };
     const late = workingDaysLate(base, hoy);
     if (late <= 0) return { label: 'Vence hoy', cls: 'badge-vence-hoy' };
-    return { label: `Atrasado ${late}d`, cls: 'badge-atrasado' };
+    return { label: `Atrasada ${dias(late)}`, cls: 'badge-atrasado' };
   } else if (t.tipo === 'semanal') {
-    if (t.ultimo_fecha === hoy) {
-      const next = nextWorkingDay(hoy);
-      return { label: 'Vence mañana', cls: 'badge-pendiente' };
-    }
     if (!t.proxima_fecha) return { label: 'Sin fecha', cls: 'badge-pendiente' };
     if (t.proxima_fecha > hoy) {
       const diff = Math.floor((new Date(t.proxima_fecha) - new Date(hoy)) / 86400000);
-      return { label: `Vence en ${diff}d`, cls: 'badge-pendiente' };
+      return { label: `En ${dias(diff)}`, cls: 'badge-pendiente' };
     }
     if (t.proxima_fecha === hoy) return { label: 'Vence hoy', cls: 'badge-vence-hoy' };
     const diffS = Math.floor((new Date(hoy) - new Date(t.proxima_fecha)) / 86400000);
-    return { label: `Atrasado ${diffS}d`, cls: 'badge-atrasado' };
+    return { label: `Atrasada ${dias(diffS)}`, cls: 'badge-atrasado' };
   } else if (t.tipo === 'unica') {
-    if (t.completada) return { label: 'Hecho', cls: 'badge-hecho' };
+    if (t.completada) return { label: 'Hecha', cls: 'badge-hecho' };
     if (!t.proxima_fecha) return { label: 'Sin fecha', cls: 'badge-pendiente' };
     if (t.proxima_fecha > hoy) {
       const diff = Math.floor((new Date(t.proxima_fecha) - new Date(hoy)) / 86400000);
-      return { label: `Vence en ${diff}d`, cls: 'badge-pendiente' };
+      return { label: `En ${dias(diff)}`, cls: 'badge-pendiente' };
     }
     if (t.proxima_fecha === hoy) return { label: 'Vence hoy', cls: 'badge-vence-hoy' };
     const diffU = Math.floor((new Date(hoy) - new Date(t.proxima_fecha)) / 86400000);
-    return { label: `Atrasado ${diffU}d`, cls: 'badge-atrasado' };
+    return { label: `Atrasada ${dias(diffU)}`, cls: 'badge-atrasado' };
   } else {
     if (!t.proxima_fecha) return { label: 'Sin fecha', cls: 'badge-pendiente' };
     if (t.proxima_fecha > hoy) {
       const diff = Math.floor((new Date(t.proxima_fecha) - new Date(hoy)) / 86400000);
-      return { label: `Vence en ${diff}d`, cls: 'badge-pendiente' };
+      return { label: `En ${dias(diff)}`, cls: 'badge-pendiente' };
     }
     if (t.proxima_fecha === hoy) return { label: 'Vence hoy', cls: 'badge-vence-hoy' };
     const diff = Math.floor((new Date(hoy) - new Date(t.proxima_fecha)) / 86400000);
-    return { label: `Atrasado ${diff}d`, cls: 'badge-atrasado' };
+    return { label: `Atrasada ${dias(diff)}`, cls: 'badge-atrasado' };
   }
 }
 
-function matchEstadoFiltro(t, fil) {
-  if (!fil) return true;
-  const est = estadoTarea(t);
-  if (fil === 'hecho') return est.cls === 'badge-hecho';
-  if (fil === 'atrasado') return est.cls === 'badge-atrasado';
-  if (fil === 'pendiente') return est.cls !== 'badge-hecho' && est.cls !== 'badge-atrasado';
-  return true;
+// Ya está hecha en su período: no se puede volver a marcar por ahora
+function yaHecha(t) {
+  if (t.tipo === 'unica') return !!t.completada;
+  if (!t.ultimo_fecha) return false;
+  if (t.tipo === 'mensual') return t.ultimo_fecha.slice(0,7) === hoy.slice(0,7) && !(t.proxima_fecha && t.proxima_fecha.slice(0,7) <= hoy.slice(0,7));
+  return t.ultimo_fecha === hoy;
+}
+
+// ── GRUPOS DE LA LISTA ──
+const GRUPOS = [['atrasada','Atrasadas'],['hoy','Para hoy'],['prox','Próximas'],['hecho','Hechas hoy'],['final','Finalizadas']];
+let filGrupo = '';
+let abierta = null;
+let guardando = false;
+
+function grupoTarea(t) {
+  if (yaHecha(t) && t.ultimo_fecha === hoy) return 'hecho';
+  if (t.tipo === 'unica' && t.completada) return 'final'; // de única vez, hechas otro día
+  const cls = estadoTarea(t).cls;
+  return cls === 'badge-atrasado' ? 'atrasada' : cls === 'badge-vence-hoy' ? 'hoy' : 'prox';
+}
+
+// Las de una persona más las de "Cualquiera"
+function matchPersona(t, persona) {
+  if (!persona || t.responsable === 'cualquiera') return true;
+  return t.responsable === persona;
 }
 
 // ── RENDER TABLA ──
+const TIPOS = { diaria: 'Diaria', semanal: 'Semanal', mensual: 'Mensual', unica: 'Única vez' };
+const ICO_CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const ICO_ALTA = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" role="img" aria-label="Prioridad alta"><path d="M5 21V4h13l-3 5 3 5H5"/></svg>';
+
+function nombreUsuario(u) { return usuarios.find(x => x.username === u)?.nombre || u; }
+function fechaCorta(f) { return f.slice(8,10) + '/' + f.slice(5,7) + '/' + f.slice(0,4); }
+
 function renderTareas() {
   const filPersona = document.getElementById('fil-persona').value;
   const filCat = document.getElementById('fil-categoria').value;
-  const filEst = document.getElementById('fil-estado').value;
   const filBuscar = (document.getElementById('fil-buscar').value || '').toLowerCase().trim();
 
-  const filtradas = tareas.filter(t => {
-    if (filPersona === 'cualquiera' && t.responsable !== 'cualquiera') return false;
-    if (filPersona && filPersona !== 'cualquiera' && t.responsable !== 'cualquiera' && t.responsable !== filPersona) return false;
-    if (filCat && String(t.categoria_id) !== filCat) return false;
-    if (!matchEstadoFiltro(t, filEst)) return false;
-    if (filBuscar && !t.nombre.toLowerCase().includes(filBuscar)) return false;
-    return true;
+  const porGrupo = { atrasada: [], hoy: [], prox: [], hecho: [], final: [] };
+  tareas.forEach(t => {
+    if (!matchPersona(t, filPersona)) return;
+    if (filCat && String(t.categoria_id) !== filCat) return;
+    if (filBuscar && !t.nombre.toLowerCase().includes(filBuscar)) return;
+    porGrupo[grupoTarea(t)].push(t);
   });
+  porGrupo.prox.sort((a, b) => (a.proxima_fecha || a.fecha_inicio || '9999').localeCompare(b.proxima_fecha || b.fecha_inicio || '9999'));
 
-  const tbody = document.getElementById('tareas-tbody');
-  if (!filtradas.length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="empty">No hay tareas que coincidan con los filtros.</td></tr>';
-    return;
-  }
+  document.getElementById('fecha-hoy').textContent = new Date(hoy + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
 
-  tbody.innerHTML = filtradas.map(t => {
-    const est = estadoTarea(t);
-    const priCls = t.prioridad === 'Alta' ? 'badge-alta' : t.prioridad === 'Media' ? 'badge-media' : 'badge-baja';
-    const catNombre = t.categoria_nombre ? `<span class="badge" style="background:${t.categoria_color||'#E0E7F0'};color:#18181A;opacity:.85">${t.categoria_nombre}</span>` : '<span style="color:#9896A0">—</span>';
-    const resp = t.responsable === 'cualquiera' ? '<span style="color:#9896A0">Cualquiera</span>' : (usuarios.find(u => u.username === t.responsable)?.nombre || t.responsable);
-    const isDoneToday = (t.tipo === 'diaria' && t.ultimo_fecha === hoy) ||
-                        (t.tipo === 'semanal' && t.ultimo_fecha === hoy) ||
-                        (t.tipo === 'mensual' && t.ultimo_fecha && t.ultimo_fecha.slice(0,7) === hoy.slice(0,7)) ||
-                        (t.tipo === 'unica' && t.completada);
-    const mostrarUlt = !isDoneToday && !(t.tipo === 'mensual' && t.proxima_fecha && t.proxima_fecha > hoy);
-    const ultReg = mostrarUlt ? (t.ultimo_fecha ? `${t.ultimo_fecha}${t.ultimo_persona ? ' · ' + (usuarios.find(u=>u.username===t.ultimo_persona)?.nombre || t.ultimo_persona) : ''}` : '<span style="color:#9896A0">Nunca</span>') : '<span style="color:#9896A0">—</span>';
+  // Avance: lo atrasado y lo de hoy, contra lo ya hecho
+  const hechas = porGrupo.hecho.length;
+  const total = hechas + porGrupo.hoy.length + porGrupo.atrasada.length;
+  const pct = total ? Math.round(hechas / total * 100) : 0;
+  document.getElementById('avance-txt').textContent = !total ? 'No hay tareas para hoy' : hechas === total ? 'Terminaste todo lo de hoy' : `${hechas} de ${total} hechas`;
+  document.getElementById('avance-pct').textContent = total ? pct + '%' : '';
+  document.getElementById('avance-barra').style.width = pct + '%';
 
-    const completarBtn = !isDoneToday
-      ? `<button class="btn-primary btn-sm" onclick="completarTarea(${t.id})">✓ Marcar hecho</button>`
-      : '';
+  // Las finalizadas no se mezclan en "Todas": solo se ven con su filtro
+  if (filGrupo === 'final' && !porGrupo.final.length) filGrupo = '';
+  const todas = total + porGrupo.prox.length;
+  document.getElementById('chips').innerHTML = [['', 'Todas', todas]]
+    .concat(GRUPOS.map(([k, l]) => [k, l, porGrupo[k].length]))
+    .filter(([k, , n]) => k !== 'final' || n)
+    .map(([k, l, n]) => `<button class="chip" aria-pressed="${filGrupo === k}" onclick="filGrupo='${k}';renderTareas()">${l} ${n}</button>`).join('');
 
-    return `<tr>
-      <td><span class="badge ${priCls}">${t.prioridad}</span></td>
-      <td style="font-weight:600;max-width:180px">${escHtml(t.nombre)}</td>
-      <td><span class="badge badge-tipo">${t.tipo}</span></td>
-      <td>${catNombre}</td>
-      <td style="font-size:11px">${resp}</td>
-      <td><span class="badge ${est.cls}">${est.label}</span></td>
-      <td style="font-size:11px;white-space:nowrap">${ultReg}</td>
-      <td style="white-space:nowrap">
-        <div style="display:flex;gap:4px;flex-wrap:wrap">
-          ${completarBtn}
+  const html = GRUPOS.filter(([k]) => (filGrupo ? k === filGrupo : k !== 'final') && porGrupo[k].length)
+    .map(([k, l]) => `<section class="grupo ${k}"><h2>${l}</h2><div class="card">${porGrupo[k].map(t => filaTarea(t, k)).join('')}</div></section>`).join('');
+  document.getElementById('lista-tareas').innerHTML = html || `<div class="empty">${tareas.length ? 'No hay tareas que coincidan con los filtros.' : 'Todavía no hay tareas. Creá la primera con “Nueva tarea”.'}</div>`;
+}
+
+function filaTarea(t, grupo) {
+  const hecha = yaHecha(t);
+  const est = hecha && (grupo === 'hecho' || grupo === 'final') ? { label: 'Hecha', cls: 'badge-hecho' } : estadoTarea(t);
+  const puedeDeshacer = grupo === 'hecho' && (esAdmin || t.ultimo_persona === userData.username);
+  const nombre = escHtml(t.nombre);
+  const titulo = !hecha ? 'Marcar hecha' : puedeDeshacer ? 'Desmarcar' : grupo === 'prox' ? 'Ya está hecha este mes' : 'Hecha';
+  const resp = t.responsable === 'cualquiera' ? 'Cualquiera' : nombreUsuario(t.responsable);
+  const cat = t.categoria_nombre ? ` · <span class="punto" style="background:${escHtml(t.categoria_color || '#9896A0')}"></span>${escHtml(t.categoria_nombre)}` : '';
+  const ult = t.ultimo_fecha ? `${fechaCorta(t.ultimo_fecha)}${t.ultimo_hora ? ' ' + escHtml(t.ultimo_hora) : ''} · ${escHtml(nombreUsuario(t.ultimo_persona))}` : 'nunca';
+  const det = abierta !== t.id ? '' : `<div class="fila-det">
+        <p>${t.descripcion ? escHtml(t.descripcion) : 'Sin indicaciones.'}</p>
+        <div>Última vez: ${ult}</div>
+        <div class="fila-acc">
           <button class="btn-secondary btn-sm" onclick="editarTarea(${t.id})">Editar</button>
-          ${userData.rol === 'admin' ? `<button class="btn-danger btn-sm" onclick="eliminarTarea(${t.id})">✕</button>` : ''}
+          ${esAdmin ? `<button class="btn-danger btn-sm" onclick="eliminarTarea(${t.id})">Eliminar</button>` : ''}
         </div>
-      </td>
-    </tr>`;
-  }).join('');
+      </div>`;
+  return `<div class="fila ${grupo === 'hecho' || grupo === 'final' ? 'hecho' : ''}">
+      <button class="check ${est.cls === 'badge-hecho' ? 'on' : ''}" title="${titulo}" aria-label="${titulo}: ${nombre}" ${hecha && !puedeDeshacer ? 'disabled' : ''} onclick="${hecha ? 'deshacerTarea' : 'completarTarea'}(${t.id})">${ICO_CHECK}</button>
+      <div class="fila-txt">
+        <button class="fila-btn" aria-expanded="${abierta === t.id}" onclick="abierta=abierta===${t.id}?null:${t.id};renderTareas()">
+          <div class="fila-nombre">${t.prioridad === 'Alta' ? ICO_ALTA : ''}${nombre}</div>
+          <div class="fila-sub">${TIPOS[t.tipo] || escHtml(t.tipo)}${cat} · ${escHtml(resp)}</div>
+        </button>${det}
+      </div>
+      <div class="fila-der">
+        <span class="badge ${est.cls}">${est.label}</span>
+      </div>
+    </div>`;
+}
+
+let avisoTimer;
+function avisar(txt) {
+  const el = document.getElementById('aviso');
+  el.textContent = txt;
+  el.style.display = 'block';
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => el.style.display = 'none', 4000);
 }
 
 function escHtml(s) {
@@ -720,17 +840,25 @@ function escHtml(s) {
 }
 
 // ── COMPLETAR TAREA ──
-async function completarTarea(id) {
+async function cambiarHecha(url, opciones) {
+  if (guardando) return; // evita registrarla dos veces con doble clic
+  guardando = true;
   try {
-    const r = await fetch(`/api/tareas/${id}/completar`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ persona: userData.username, hoy })
-    });
-    if (r.ok) {
-      await cargarTareas();
-    }
-  } catch(e) {}
+    const r = await fetch(url, opciones);
+    if (!r.ok) avisar((await r.json().catch(() => ({}))).error || 'No se pudo guardar.');
+    await cargarTareas();
+  } catch(e) { avisar('Sin conexión. Probá de nuevo.'); }
+  guardando = false;
+}
+function completarTarea(id) {
+  return cambiarHecha(`/api/tareas/${id}/completar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ persona: userData.username })
+  });
+}
+function deshacerTarea(id) {
+  return cambiarHecha(`/api/tareas/${id}/completar?${qUsuario}`, { method: 'DELETE' });
 }
 
 // ── ELIMINAR TAREA ──
@@ -790,6 +918,11 @@ function showModalMsg(type, txt) {
 async function guardarTarea() {
   const nombre = document.getElementById('t-nombre').value.trim();
   if (!nombre) { showModalMsg('msg-err', 'El nombre es requerido.'); return; }
+  // Al editar una semanal sin cambiarle el día, se respeta el vencimiento que ya tenía
+  const orig = editingId ? tareas.find(x => x.id === editingId) : null;
+  const diaSem = parseInt(document.getElementById('t-dia-semana').value);
+  const proximaSemanal = orig && orig.tipo === 'semanal' && orig.dia_semana === diaSem && orig.proxima_fecha
+    ? orig.proxima_fecha : calcProximaSemanal(diaSem);
   const payload = {
     nombre,
     prioridad: document.getElementById('t-prioridad').value,
@@ -799,7 +932,7 @@ async function guardarTarea() {
     dia_del_mes: tipoActual === 'mensual' ? (parseInt(document.getElementById('t-dia-mes').value) || null) : null,
     proxima_fecha: tipoActual === 'mensual' ? (document.getElementById('t-proxima-fecha').value || null)
                  : tipoActual === 'unica'   ? (document.getElementById('t-fecha-unica').value || null)
-                 : tipoActual === 'semanal' ? calcProximaSemanal(parseInt(document.getElementById('t-dia-semana').value))
+                 : tipoActual === 'semanal' ? proximaSemanal
                  : null,
     responsable: document.getElementById('t-responsable').value,
     categoria_id: document.getElementById('t-categoria').value || null,
@@ -855,7 +988,7 @@ function renderCalendario() {
   const prevDays = new Date(calYear, calMonth, 0).getDate();
 
   // tareas mensuales
-  const mensuales = tareas.filter(t => t.tipo === 'mensual' && t.dia_del_mes);
+  const mensuales = tareas.filter(t => t.tipo === 'mensual' && t.dia_del_mes && matchPersona(t, document.getElementById('fil-persona').value));
 
   // Celdas del mes anterior
   for (let i = 0; i < firstDay; i++) {
@@ -902,7 +1035,7 @@ async function cargarHistorial() {
   const persona = document.getElementById('hist-persona').value;
   const desde = document.getElementById('hist-desde').value;
   const hasta = document.getElementById('hist-hasta').value;
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ usuario: userData.username });
   if (persona) params.set('persona', persona);
   if (desde) params.set('desde', desde);
   if (hasta) params.set('hasta', hasta);
@@ -947,7 +1080,7 @@ async function cargarProductividad() {
   const lastDay = new Date(prodYear, prodMonth+1, 0).getDate();
   const hasta = `${prodYear}-${String(prodMonth+1).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`;
   try {
-    const r = await fetch(`/api/tareas/historial?persona=${prodPersona}&desde=${desde}&hasta=${hasta}`);
+    const r = await fetch(`/api/tareas/historial?${qUsuario}&persona=${encodeURIComponent(prodPersona)}&desde=${desde}&hasta=${hasta}`);
     const rows = await r.json();
     const completadas = rows.length;
     const atiempo = rows.filter(r => r.a_tiempo).length;

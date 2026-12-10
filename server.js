@@ -257,6 +257,8 @@ async function initDB() {
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
 
+      ALTER TABLE tareas_historial ADD COLUMN IF NOT EXISTS proxima_anterior TEXT;
+
       CREATE TABLE IF NOT EXISTS tareas_subtareas_estado (
         subtarea_id INTEGER REFERENCES tareas_subtareas(id) ON DELETE CASCADE,
         fecha TEXT NOT NULL,
@@ -1001,6 +1003,58 @@ app.get('/api/usuarios/con-acceso/administracion', async (req, res) => {
   } catch(e) { res.status(500).json({ error: 'Error' }); }
 });
 
+// Fechas como texto YYYY-MM-DD, siempre en hora argentina (el servidor corre en UTC)
+function tareasHoy() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+function tareasSumarDias(fecha, n) {
+  const d = new Date(fecha + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function tareasDiaSemana(fecha) { return new Date(fecha + 'T12:00:00Z').getUTCDay(); }
+// Días hábiles (lun–sáb) salteados entre dos fechas, sin contar los extremos. Igual que workingDaysLate en tareas.html
+function tareasDiasHabilesAtraso(desde, hasta) {
+  let n = 0;
+  for (let f = tareasSumarDias(desde, 1); f < hasta; f = tareasSumarDias(f, 1)) {
+    if (tareasDiaSemana(f) !== 0) n++;
+  }
+  return n;
+}
+function tareasDiasAtraso(tarea, ultimaFecha, hoy) {
+  if (tarea.tipo === 'diaria') {
+    const base = ultimaFecha || tarea.fecha_inicio;
+    return base && base < hoy ? tareasDiasHabilesAtraso(base, hoy) : 0;
+  }
+  if (!tarea.proxima_fecha || hoy <= tarea.proxima_fecha) return 0;
+  return Math.round((new Date(hoy) - new Date(tarea.proxima_fecha)) / 86400000);
+}
+// Próximo vencimiento después de marcar hecha una tarea semanal o mensual
+function tareasProximaFecha(tarea, hoy) {
+  const prox = tarea.proxima_fecha;
+  if (tarea.tipo === 'semanal') {
+    const dia = tarea.dia_semana || tareasDiaSemana(prox || hoy);
+    let f = tareasSumarDias(prox && prox > hoy ? prox : hoy, 1);
+    while (tareasDiaSemana(f) !== dia) f = tareasSumarDias(f, 1);
+    return f;
+  }
+  const dia = tarea.dia_del_mes || (prox ? parseInt(prox.slice(8, 10)) : null);
+  if (!dia) return null;
+  // Mes siguiente al que vencía; si venía muy atrasada, el mes actual
+  let [y, m] = (prox || hoy).split('-').map(Number);
+  if (++m > 12) { m = 1; y++; }
+  const [hy, hm] = hoy.split('-').map(Number);
+  if (y < hy || (y === hy && m < hm)) { y = hy; m = hm; }
+  const ultimoDia = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(dia, ultimoDia)).padStart(2,'0')}`;
+}
+
+// Cada usuario ve sus tareas y las de "cualquiera"; solo un admin puede ver las de otros
+async function tareasEsAdmin(username) {
+  const r = await pool.query('SELECT rol FROM usuarios WHERE username=$1', [username]);
+  return r.rows.length > 0 && r.rows[0].rol === 'admin';
+}
+
 // Categorías
 app.get('/api/tareas/categorias', async (req, res) => {
   try {
@@ -1027,8 +1081,10 @@ app.delete('/api/tareas/categorias/:id', async (req, res) => {
 
 // Historial
 app.get('/api/tareas/historial', async (req, res) => {
-  const { persona, desde, hasta } = req.query;
+  const { usuario, desde, hasta } = req.query;
+  if (!usuario) return res.status(400).json({ error: 'Falta usuario' });
   try {
+    const persona = await tareasEsAdmin(usuario) ? req.query.persona : usuario;
     let where = [];
     let params = [];
     if (persona) { params.push(persona); where.push(`h.persona=$${params.length}`); }
@@ -1058,33 +1114,35 @@ app.delete('/api/tareas/historial', async (req, res) => {
 
 // Tareas atrasadas count
 app.get('/api/tareas/atrasadas/count', async (req, res) => {
+  const { usuario } = req.query;
+  if (!usuario) return res.status(400).json({ error: 'Falta usuario' });
   try {
-    const hoy = new Date().toISOString().slice(0,10);
-    // diarias: sin historial hoy
+    const hoy = tareasHoy();
+    // diarias: con al menos un día hábil salteado (la de hoy todavía no está atrasada)
     const diarias = await pool.query(`
-      SELECT COUNT(*) FROM tareas t
-      WHERE t.tipo='diaria'
-        AND (t.fecha_inicio IS NULL OR t.fecha_inicio <= $1)
-        AND NOT EXISTS (
-          SELECT 1 FROM tareas_historial h WHERE h.tarea_id=t.id AND h.fecha=$1
-        )
-    `, [hoy]);
+      SELECT t.tipo, t.fecha_inicio, (SELECT MAX(h.fecha) FROM tareas_historial h WHERE h.tarea_id=t.id) AS ultimo_fecha
+      FROM tareas t WHERE t.tipo='diaria' AND t.responsable IN ('cualquiera', $1)
+    `, [usuario]);
+    const diariasAtrasadas = diarias.rows.filter(t => tareasDiasAtraso(t, t.ultimo_fecha, hoy) > 0).length;
     // mensuales/semanales/unicas: proxima_fecha vencida o unica sin completar y vencida
     const otras = await pool.query(`
-      SELECT COUNT(*) FROM tareas WHERE
+      SELECT COUNT(*) FROM tareas WHERE responsable IN ('cualquiera', $2) AND (
         (tipo='mensual' AND proxima_fecha < $1) OR
         (tipo='semanal' AND proxima_fecha < $1) OR
-        (tipo='unica' AND proxima_fecha < $1 AND (completada IS NULL OR completada=false))
-    `, [hoy]);
-    const count = parseInt(diarias.rows[0].count) + parseInt(otras.rows[0].count);
+        (tipo='unica' AND proxima_fecha < $1 AND (completada IS NULL OR completada=false)))
+    `, [hoy, usuario]);
+    const count = diariasAtrasadas + parseInt(otras.rows[0].count);
     res.json({ count });
   } catch(e) { res.status(500).json({ error: 'Error' }); }
 });
 
-// GET todas las tareas
+// GET tareas del usuario (un admin recibe todas y filtra en pantalla)
 app.get('/api/tareas', async (req, res) => {
+  const { usuario } = req.query;
+  if (!usuario) return res.status(400).json({ error: 'Falta usuario' });
   try {
-    const hoy = new Date().toISOString().slice(0,10);
+    const verTodas = await tareasEsAdmin(usuario);
+    const hoy = tareasHoy();
     const tareas = await pool.query(`
       SELECT t.*,
         tc.nombre AS categoria_nombre,
@@ -1100,10 +1158,11 @@ app.get('/api/tareas', async (req, res) => {
         ORDER BY fecha DESC, hora DESC
         LIMIT 1
       ) ult ON true
+      WHERE $1 OR t.responsable IN ('cualquiera', $2)
       ORDER BY
         CASE t.prioridad WHEN 'Alta' THEN 1 WHEN 'Media' THEN 2 ELSE 3 END,
         t.nombre ASC
-    `);
+    `, [verTodas, usuario]);
 
     const subtareas = await pool.query(`
       SELECT s.*, COALESCE(e.completada, false) AS completada_hoy
@@ -1146,8 +1205,9 @@ app.put('/api/tareas/:id', async (req, res) => {
   const { id } = req.params;
   try {
     const r = await pool.query(`
-      UPDATE tareas SET nombre=$1, prioridad=$2, tipo=$3, fecha_inicio=$4, dia_del_mes=$5, dia_semana=$6, proxima_fecha=$7, responsable=$8, categoria_id=$9, descripcion=$10, completada=false
-      WHERE id=$10 RETURNING *
+      UPDATE tareas SET nombre=$1, prioridad=$2, tipo=$3, fecha_inicio=$4, dia_del_mes=$5, dia_semana=$6, proxima_fecha=$7, responsable=$8, categoria_id=$9, descripcion=$10,
+        completada = CASE WHEN tipo=$3 AND proxima_fecha IS NOT DISTINCT FROM $7 THEN completada ELSE false END
+      WHERE id=$11 RETURNING *
     `, [nombre, prioridad||'Media', tipo||'diaria', fecha_inicio||null, dia_del_mes||null, dia_semana||null, proxima_fecha||null, responsable||'cualquiera', categoria_id||null, descripcion||null, id]);
     if (!r.rows.length) return res.status(404).json({ error: 'No encontrado' });
     res.json(r.rows[0]);
@@ -1164,57 +1224,31 @@ app.delete('/api/tareas/:id', async (req, res) => {
 
 // POST completar tarea
 app.post('/api/tareas/:id/completar', async (req, res) => {
-  const { persona, hoy } = req.body;
+  const { persona } = req.body;
   const { id } = req.params;
-  if (!persona || !hoy) return res.status(400).json({ error: 'Faltan datos' });
+  const hoy = tareasHoy();
+  if (!persona) return res.status(400).json({ error: 'Faltan datos' });
   try {
     const tr = await pool.query('SELECT * FROM tareas WHERE id=$1', [id]);
     if (!tr.rows.length) return res.status(404).json({ error: 'No encontrado' });
     const tarea = tr.rows[0];
-    const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+    const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
 
     // Calcular a_tiempo y dias_atraso
-    let a_tiempo = true;
-    let dias_atraso = 0;
-    if (tarea.tipo === 'diaria') {
-      const inicio = tarea.fecha_inicio;
-      if (inicio && hoy > inicio) {
-        // Verificar si ya se hizo ayer (último registro)
-        const ult = await pool.query('SELECT fecha FROM tareas_historial WHERE tarea_id=$1 ORDER BY fecha DESC, hora DESC LIMIT 1', [id]);
-        if (ult.rows.length) {
-          const ultFecha = ult.rows[0].fecha;
-          const diff = Math.floor((new Date(hoy) - new Date(ultFecha)) / 86400000);
-          if (diff > 1) { a_tiempo = false; dias_atraso = diff - 1; }
-        }
-      }
-    } else if (tarea.tipo === 'mensual') {
-      if (tarea.proxima_fecha && hoy > tarea.proxima_fecha) {
-        a_tiempo = false;
-        dias_atraso = Math.floor((new Date(hoy) - new Date(tarea.proxima_fecha)) / 86400000);
-      }
-    }
+    const ult = await pool.query('SELECT MAX(fecha) AS fecha FROM tareas_historial WHERE tarea_id=$1', [id]);
+    const dias_atraso = tareasDiasAtraso(tarea, ult.rows[0].fecha, hoy);
+    const a_tiempo = dias_atraso === 0;
 
     // Registrar en historial
     await pool.query(`
-      INSERT INTO tareas_historial (tarea_id, nombre_tarea, fecha, hora, persona, tipo, responsable_tarea, a_tiempo, dias_atraso)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-    `, [id, tarea.nombre, hoy, hora, persona, tarea.tipo, tarea.responsable, a_tiempo, dias_atraso]);
+      INSERT INTO tareas_historial (tarea_id, nombre_tarea, fecha, hora, persona, tipo, responsable_tarea, a_tiempo, dias_atraso, proxima_anterior)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+    `, [id, tarea.nombre, hoy, hora, persona, tarea.tipo, tarea.responsable, a_tiempo, dias_atraso, tarea.proxima_fecha]);
 
     // Avanzar proxima_fecha según tipo
-    if (tarea.tipo === 'mensual' && tarea.dia_del_mes) {
-      const base = new Date(hoy);
-      let nextYear = base.getFullYear();
-      let nextMonth = base.getMonth() + 2;
-      if (nextMonth > 12) { nextMonth = 1; nextYear++; }
-      const lastDay = new Date(nextYear, nextMonth, 0).getDate();
-      const day = Math.min(tarea.dia_del_mes, lastDay);
-      const nextFecha = `${nextYear}-${String(nextMonth).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-      await pool.query('UPDATE tareas SET proxima_fecha=$1 WHERE id=$2', [nextFecha, id]);
-    } else if (tarea.tipo === 'semanal') {
-      const base = new Date(hoy + 'T12:00:00');
-      base.setDate(base.getDate() + 7);
-      const nextFecha = base.toISOString().slice(0, 10);
-      await pool.query('UPDATE tareas SET proxima_fecha=$1 WHERE id=$2', [nextFecha, id]);
+    if (tarea.tipo === 'mensual' || tarea.tipo === 'semanal') {
+      const nextFecha = tareasProximaFecha(tarea, hoy);
+      if (nextFecha) await pool.query('UPDATE tareas SET proxima_fecha=$1 WHERE id=$2', [nextFecha, id]);
     } else if (tarea.tipo === 'unica') {
       await pool.query('UPDATE tareas SET completada=true WHERE id=$1', [id]);
     }
@@ -1226,6 +1260,26 @@ app.post('/api/tareas/:id/completar', async (req, res) => {
     }
 
     res.json({ ok: true, a_tiempo, dias_atraso });
+  } catch(e) { console.error(e); res.status(500).json({ error: 'Error' }); }
+});
+
+// DELETE deshacer: desmarca una tarea hecha hoy (quien la marcó o un admin) y le devuelve su vencimiento
+app.delete('/api/tareas/:id/completar', async (req, res) => {
+  const { usuario } = req.query;
+  const { id } = req.params;
+  if (!usuario) return res.status(400).json({ error: 'Falta usuario' });
+  try {
+    const tr = await pool.query('SELECT tipo FROM tareas WHERE id=$1', [id]);
+    const hr = await pool.query('SELECT * FROM tareas_historial WHERE tarea_id=$1 ORDER BY id DESC LIMIT 1', [id]);
+    const h = hr.rows[0];
+    if (!tr.rows.length || !h || h.fecha !== tareasHoy()) return res.status(409).json({ error: 'Solo se puede desmarcar una tarea hecha hoy.' });
+    if (h.persona !== usuario && !(await tareasEsAdmin(usuario))) return res.status(403).json({ error: 'Solo puede desmarcarla quien la hizo.' });
+    const conFecha = h.tipo === 'mensual' || h.tipo === 'semanal';
+    if (tr.rows[0].tipo !== h.tipo || (conFecha && !h.proxima_anterior)) return res.status(409).json({ error: 'Esta tarea no se puede desmarcar. Editá su vencimiento.' });
+    if (conFecha) await pool.query('UPDATE tareas SET proxima_fecha=$1 WHERE id=$2', [h.proxima_anterior, id]);
+    if (h.tipo === 'unica') await pool.query('UPDATE tareas SET completada=false WHERE id=$1', [id]);
+    await pool.query('DELETE FROM tareas_historial WHERE id=$1', [h.id]);
+    res.json({ ok: true });
   } catch(e) { console.error(e); res.status(500).json({ error: 'Error' }); }
 });
 

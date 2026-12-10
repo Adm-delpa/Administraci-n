@@ -599,7 +599,7 @@ checkNovedadesPendientes();
 
 async function checkTareasAtrasadas(){
   try{
-    const r=await fetch('/api/tareas/atrasadas/count');
+    const r=await fetch('/api/tareas/atrasadas/count?usuario='+encodeURIComponent(userData.username));
     const d=await r.json();
     const dot=document.getElementById('notif-administracion');
     if(dot && d.count>0){
