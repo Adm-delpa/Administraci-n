@@ -63,6 +63,7 @@ tr:hover td{background:#f8f9fc}
 .modal-body{padding:1.25rem 1.5rem;display:flex;flex-direction:column;gap:14px}
 .modal-foot{padding:1rem 1.5rem;border-top:1px solid #DDDBD6;display:flex;justify-content:flex-end;gap:8px;position:sticky;bottom:0;background:#fff}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-row-3{grid-template-columns:1fr 1fr 1fr;align-items:end}
 .form-group{display:flex;flex-direction:column;gap:5px}
 .form-group.full{grid-column:1/-1}
 label{font-size:12px;font-weight:600;color:#6B6876}
@@ -277,6 +278,20 @@ label{font-size:12px;font-weight:600;color:#6B6876}
           </div>
         </div>
       </div>
+      <div class="form-row form-row-3">
+        <div class="form-group">
+          <label>Descuento ($) *</label>
+          <input type="number" id="f-desc1" min="0" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Neto ($) *</label>
+          <input type="number" id="f-neto1" min="0" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Imp. internos ($) *</label>
+          <input type="number" id="f-impint1" min="0" step="0.01">
+        </div>
+      </div>
 
       <!-- Toggle segunda factura -->
       <button class="segunda-toggle" id="btn-segunda" onclick="toggleSegunda()" type="button">
@@ -304,12 +319,21 @@ label{font-size:12px;font-weight:600;color:#6B6876}
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- Descuento -->
-      <div class="form-group">
-        <label>Descuento en factura ($)</label>
-        <input type="number" id="f-descuento" placeholder="0" min="0" step="0.01">
+        <div class="form-row form-row-3">
+          <div class="form-group">
+            <label>Descuento ($) *</label>
+            <input type="number" id="f-desc2" min="0" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Neto ($) *</label>
+            <input type="number" id="f-neto2" min="0" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Imp. internos ($) *</label>
+            <input type="number" id="f-impint2" min="0" step="0.01">
+          </div>
+        </div>
+        <div id="f-desc-aviso" style="display:none;font-size:12px;color:#92400E;background:#FEF3C7;border-radius:7px;padding:8px 10px">El descuento de este viaje se había cargado como un solo total y figura en la factura 1. Repartilo si corresponde.</div>
       </div>
 
       <!-- Observaciones -->
@@ -624,9 +648,9 @@ function toggleSegunda() {
   sec.classList.toggle('visible');
   document.getElementById('btn-segunda-icon').textContent = visible ? '＋' : '－';
   var btn = document.getElementById('btn-segunda');
-  btn.childNodes[1].textContent = visible ? ' Agregar segunda factura' : ' Quitar segunda factura';
+  btn.lastChild.textContent = visible ? ' Agregar segunda factura' : ' Quitar segunda factura';
   if (visible) {
-    ['f-fact2-punto','f-fact2-nro','f-rem2-punto','f-rem2-nro'].forEach(function(id){ document.getElementById(id).value=''; });
+    ['f-fact2-punto','f-fact2-nro','f-rem2-punto','f-rem2-nro','f-desc2','f-neto2','f-impint2'].forEach(function(id){ document.getElementById(id).value=''; });
   }
 }
 
@@ -857,7 +881,8 @@ function renderTabla() {
         estadoCelda='<span class="badge-no" style="font-size:11px">Sin RDF</span>';
       } else if(!descuento){
         rdfCelda='$'+fmtN(rdfEsperado);
-        estadoCelda='<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:#F2F1EE;color:#6B6876">Pendiente</span>';
+        var txtSinDesc=tieneDescuento(r)?'Sin descuento':'Pendiente';
+        estadoCelda='<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:#F2F1EE;color:#6B6876">'+txtSinDesc+'</span>';
       } else {
         var dif=descuento-rdfEsperado;
         rdfCelda='$'+fmtN(rdfEsperado);
@@ -878,7 +903,7 @@ function renderTabla() {
         +'<td>'+esc(empresaCorta)+'</td>'
         +'<td>'+(r.envase==='si'?'<span class="badge-si">Sí</span>':'<span class="badge-no">No</span>')+'</td>'
         +'<td style="font-weight:600">'+(r.valor?'$'+fmtN(r.valor):'—')+'</td>'
-        +'<td>'+(descuento?'$'+fmtN(descuento):'—')+'</td>'
+        +'<td>'+(tieneDescuento(r)?'$'+fmtN(descuento):'—')+'</td>'
         +'<td>'+rdfCelda+'</td>'
         +'<td>'+estadoCelda+'</td>'
         +'<td style="white-space:nowrap">'
@@ -900,7 +925,13 @@ var EXP_COLUMNAS=[
   {key:'transportista',label:'Transportista'},
   {key:'envlitro',label:'Env. litro'},
   {key:'valor',label:'Valor viaje'},
-  {key:'descuento',label:'Descuento factura'},
+  {key:'descuento',label:'Descuento total'},
+  {key:'descuento1',label:'Descuento factura 1'},
+  {key:'neto1',label:'Neto factura 1'},
+  {key:'impInternos1',label:'Impuestos internos factura 1'},
+  {key:'descuento2',label:'Descuento factura 2'},
+  {key:'neto2',label:'Neto factura 2'},
+  {key:'impInternos2',label:'Impuestos internos factura 2'},
   {key:'rdf',label:'RDF esperado'},
   {key:'estado',label:'Estado RDF'}
 ];
@@ -949,7 +980,7 @@ function confirmarExportar(){
     var descuento=parseFloat(r.descuento)||0;
     var estadoRdf='Sin RDF';
     if(rdfEsperado){
-      if(!descuento) estadoRdf='Pendiente';
+      if(!descuento) estadoRdf=tieneDescuento(r)?'Sin descuento':'Pendiente';
       else if(Math.abs(descuento-rdfEsperado)<1) estadoRdf='Coincide';
       else estadoRdf='Dif: $'+fmtN(descuento-rdfEsperado);
     }
@@ -962,10 +993,11 @@ function confirmarExportar(){
       transportista:empresa,
       envlitro:r.envase==='si'?'Sí':'No',
       valor:r.valor?String(r.valor).replace('.',','):'',
-      descuento:descuento?String(descuento).replace('.',','):'',
+      descuento:tieneDescuento(r)?String(descuento).replace('.',','):'',
       rdf:rdfEsperado?String(rdfEsperado).replace('.',','):'Sin RDF',
       estado:estadoRdf
     };
+    ['descuento1','neto1','impInternos1','descuento2','neto2','impInternos2'].forEach(function(k){ all[k]=String(r[k]??'').replace('.',','); });
     var row=selCols.map(function(k){ return all[k]||''; });
     rows.push(row.join(';'));
   });
@@ -1000,7 +1032,15 @@ function abrirModal(idx) {
   document.getElementById('f-origen').value=r.origen||'';
   document.getElementById('f-destino').value=r.destino||'';
   document.getElementById('f-chofer-inp').value=r.chofer||'';
-  document.getElementById('f-descuento').value=r.descuento||'';
+  // Viajes anteriores tienen un solo descuento por viaje: se muestra en la factura 1
+  var descuentoUnico=r.descuento1===undefined&&!!parseFloat(r.descuento);
+  document.getElementById('f-desc1').value=descuentoUnico?r.descuento:(r.descuento1??'');
+  document.getElementById('f-desc2').value=r.descuento2??'';
+  document.getElementById('f-desc-aviso').style.display=(descuentoUnico&&r.factura2)?'block':'none';
+  [1,2].forEach(function(n){
+    document.getElementById('f-neto'+n).value=r['neto'+n]??'';
+    document.getElementById('f-impint'+n).value=r['impInternos'+n]??'';
+  });
   document.getElementById('f-obs').value=r.obs||'';
 
   setFactura('f-fact1-punto','f-fact1-nro',r.factura1||'');
@@ -1010,14 +1050,18 @@ function abrirModal(idx) {
 
   var sec=document.getElementById('segunda-section');
   var tieneSegunda=!!(r.factura2||r.remito2);
-  if(tieneSegunda){ sec.classList.add('visible'); document.getElementById('btn-segunda-icon').textContent='－'; document.getElementById('btn-segunda').childNodes[1].textContent=' Quitar segunda factura'; }
-  else { sec.classList.remove('visible'); document.getElementById('btn-segunda-icon').textContent='＋'; document.getElementById('btn-segunda').childNodes[1].textContent=' Agregar segunda factura'; }
+  if(tieneSegunda){ sec.classList.add('visible'); document.getElementById('btn-segunda-icon').textContent='－'; document.getElementById('btn-segunda').lastChild.textContent=' Quitar segunda factura'; }
+  else { sec.classList.remove('visible'); document.getElementById('btn-segunda-icon').textContent='＋'; document.getElementById('btn-segunda').lastChild.textContent=' Agregar segunda factura'; }
 
   document.getElementById('modal').classList.add('open');
   setTimeout(function(){ document.getElementById('f-fecha').focus(); },50);
 }
 
 function cerrarModal(){ document.getElementById('modal').classList.remove('open'); editIdx=null; registroOriginal=null; }
+
+// true si el descuento se cargó, aunque sea 0
+function tieneDescuento(r){ return !!parseFloat(r.descuento) || (r.descuento1!==undefined && r.descuento1!==''); }
+function importe(id){ var v=parseFloat(document.getElementById(id).value); return isNaN(v)?'':v; }
 
 var guardandoViaje=false;
 async function guardar() {
@@ -1027,7 +1071,10 @@ async function guardar() {
   var origen=document.getElementById('f-origen').value;
   var destino=document.getElementById('f-destino').value;
   var envase=document.getElementById('f-envase-inp').value;
-  var descuento=parseFloat(document.getElementById('f-descuento').value)||0;
+  // Sin cargar queda vacío (no 0), para distinguir lo que falta
+  var descuento1=importe('f-desc1'), neto1=importe('f-neto1'), impInternos1=importe('f-impint1');
+  var descuento2=importe('f-desc2'), neto2=importe('f-neto2'), impInternos2=importe('f-impint2');
+  var descuento=Math.round(((descuento1||0)+(descuento2||0))*100)/100; // total del viaje: lo usan RDF y Presupuesto
   var obs=document.getElementById('f-obs').value.trim();
   var factura1=getFactura('f-fact1-punto','f-fact1-nro');
   var remito1=getFactura('f-rem1-punto','f-rem1-nro');
@@ -1039,11 +1086,19 @@ async function guardar() {
   var rem1nro  = (document.getElementById('f-rem1-nro').value||'').trim();
   if(!fact1nro){ toast('Ingresá el número de factura.','err-t'); return; }
   if(!rem1nro){  toast('Ingresá el número de remito.','err-t');  return; }
+  if(descuento1===''){ toast('Factura 1: cargá el descuento (0 si no tiene).','err-t'); return; }
+  if(!neto1){ toast('Factura 1: cargá el neto.','err-t'); return; }
+  if(impInternos1===''){ toast('Factura 1: cargá los impuestos internos (0 si no tiene).','err-t'); return; }
+  if(factura2){
+    if(descuento2===''){ toast('Factura 2: cargá el descuento (0 si no tiene).','err-t'); return; }
+    if(!neto2){ toast('Factura 2: cargá el neto.','err-t'); return; }
+    if(impInternos2===''){ toast('Factura 2: cargá los impuestos internos (0 si no tiene).','err-t'); return; }
+  } else if(descuento2!==''||neto2!==''||impInternos2!==''){ toast('Factura 2: ingresá el número de factura.','err-t'); return; }
 
   var original=editIdx!==null?registroOriginal:null;
   var valor=valorViaje({fecha,chofer,origen,destino},original);
   var faltaTarifa=!valor && CHOFER_EMPRESA[chofer]!=='Transporte Laurenzano'; // Laurenzano vale 0: lo abona otro
-  var reg={fecha,factura1,remito1,factura2,remito2,origen,destino,chofer,valor,envase,descuento,obs,
+  var reg={fecha,factura1,remito1,factura2,remito2,origen,destino,chofer,valor,envase,descuento,descuento1,neto1,impInternos1,descuento2,neto2,impInternos2,obs,
     cargadoPor:userData.nombre||userData.username, cargadoEn:new Date().toISOString()};
 
   if(original){
