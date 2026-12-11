@@ -311,8 +311,6 @@ label{font-size:12px;font-weight:600;color:#6B6876}
         <label>Descuento en factura ($)</label>
         <input type="number" id="f-descuento" placeholder="0" min="0" step="0.01">
       </div>
-      <input type="hidden" id="f-valor">
-      <span id="f-valor-hint" style="display:none"></span>
 
       <!-- Observaciones -->
       <div class="form-group">
@@ -538,7 +536,9 @@ var registros = [];
 var tarifas = [];
 var zonas = [];
 var rdfValues = [];
+var choferes = [];
 var editIdx = null;
+var registroOriginal = null; // viaje en edición, tal como estaba al abrirlo
 var editTarifaIdx = null;
 var editRdfIdx = null;
 
@@ -637,43 +637,67 @@ function buscarTarifa(empresa, origen, destino, mes) {
   return tarifas.find(function(t){ return t.empresa===empresa && t.origen===origen && t.destino===destino && t.mes===mes; }) || null;
 }
 
-// Autocompletar valor cuando cambian chofer/origen/destino
-function autocompletarValor() {
-  var chofer = document.getElementById('f-chofer-inp').value;
-  var origen = document.getElementById('f-origen').value;
-  var destino = document.getElementById('f-destino').value;
-  var empresa = CHOFER_EMPRESA[chofer] || '';
-  var fecha = document.getElementById('f-fecha').value || '';
-  var mes = fecha ? fecha.slice(0,7) : '';
-  var t = buscarTarifa(empresa, origen, destino, mes);
-  var hint = document.getElementById('f-valor-hint');
-  if (t) {
-    document.getElementById('f-valor').value = t.valor;
-    hint.textContent = '✓ Tarifa ' + empresa + (t.mes ? ' — '+fmtMes(t.mes) : '');
-  } else {
-    hint.textContent = empresa ? '(sin tarifa para ' + empresa + ')' : '';
+// Valor del viaje según la tarifa del mes. Sin tarifa queda en 0 (se muestra "—"), nunca el precio anterior.
+// Al editar sin cambiar mes, transportista, origen ni destino se respeta el valor que ya tenía.
+function valorViaje(v, original) {
+  var empresa = CHOFER_EMPRESA[v.chofer] || '';
+  var mes = v.fecha.slice(0,7);
+  if (original && original.valor) {
+    var mismoTransportista = original.chofer===v.chofer || (empresa && CHOFER_EMPRESA[original.chofer]===empresa);
+    if (mismoTransportista && original.origen===v.origen && original.destino===v.destino && (original.fecha||'').slice(0,7)===mes) return original.valor;
   }
+  var t = buscarTarifa(empresa, v.origen, v.destino, mes);
+  return t ? t.valor : 0;
 }
 
 // ── CARGA / GUARDADO ──────────────────────────────────────────────────────────
 
+var cargado = false;       // hasta que no se leyó bien la base, no se puede guardar nada
+var guardadoOk = {};       // último contenido confirmado por el servidor, por período (texto JSON)
+var colaGuardado = Promise.resolve();
+var tandaGuardado = 0;     // aumenta cuando falla un guardado: descarta los que estaban en espera
+
+async function leerDB() {
+  var res = await fetch('/api/datos/transporte');
+  if (!res.ok) throw new Error('No se pudieron leer los datos');
+  var data = await res.json();
+  guardadoOk = {};
+  ['registros','tarifas','rdf'].forEach(function(p){ if (data[p]) guardadoOk[p] = JSON.stringify(data[p]); });
+  aplicarGuardado();
+  cargado = true;
+}
+
+// Deja la memoria igual a lo último que confirmó el servidor
+function aplicarGuardado() {
+  function lista(periodo, campo) {
+    var d = guardadoOk[periodo] ? JSON.parse(guardadoOk[periodo]) : {};
+    return Array.isArray(d[campo]) ? d[campo] : [];
+  }
+  registros = lista('registros','registros');
+  tarifas   = lista('tarifas','tarifas');
+  zonas     = lista('tarifas','zonas');
+  rdfValues = lista('rdf','valores');
+  choferes  = lista('tarifas','choferes');
+  if (!choferes.length) choferes = Object.keys(CHOFER_EMPRESA).map(function(n){ return {nombre:n, empresa:CHOFER_EMPRESA[n]}; });
+  buildChoferMap();
+}
+
+function renderTodo() {
+  renderFiltroMes(); renderFiltroEmpresa(); calcStats(); renderTabla();
+  renderRdf(); renderZonasSelect(); renderCargadosMes(); renderTarifas(); renderZonasList(); renderChoferesList();
+}
+
 async function cargar() {
   try {
-    var res = await fetch('/api/datos/transporte');
-    var data = await res.json();
-    registros  = (data && data.registros && Array.isArray(data.registros.registros)) ? data.registros.registros : [];
-    tarifas    = (data && data.tarifas   && Array.isArray(data.tarifas.tarifas))     ? data.tarifas.tarifas   : [];
-    zonas      = (data && data.tarifas   && Array.isArray(data.tarifas.zonas))       ? data.tarifas.zonas     : [];
-    rdfValues  = (data && data.rdf       && Array.isArray(data.rdf.valores))         ? data.rdf.valores       : [];
-    var choferesDB = (data && data.tarifas && Array.isArray(data.tarifas.choferes)) ? data.tarifas.choferes : [];
-    if(choferesDB.length){
-      choferes = choferesDB;
-    } else {
-      // Primera vez: sembrar desde el mapa hardcodeado y guardar
-      choferes = Object.keys(CHOFER_EMPRESA).map(function(n){ return {nombre:n, empresa:CHOFER_EMPRESA[n]}; });
-      guardarTarifasDB();
-    }
-    buildChoferMap();
+    await leerDB();
+  } catch(e) {
+    cargado = false;
+    document.getElementById('tbl-body').innerHTML = '<tr><td colspan="13" class="empty">No se pudieron cargar los datos. No se modificó nada. <button class="btn-edit" onclick="cargar()">Reintentar</button></td></tr>';
+    return;
+  }
+  try {
+    // Primera vez: guardar la lista inicial de choferes
+    if (!guardadoOk.tarifas || !(JSON.parse(guardadoOk.tarifas).choferes||[]).length) await guardarTarifasDB();
     // Limpieza única: borrar valores de agosto 2026 que vinieron de tarifas de julio
     if(!localStorage.getItem('fix-ago26')){
       var limpios=0;
@@ -684,33 +708,70 @@ async function cargar() {
         var t=buscarTarifa(empresa,r.origen||'',r.destino||'','2026-08');
         if(!t){ r.valor=''; limpios++; }
       });
-      if(limpios) guardarRegistrosDB();
+      if(limpios) await guardarRegistrosDB();
       localStorage.setItem('fix-ago26','1');
     }
-  } catch(e) { registros = []; tarifas = []; }
+  } catch(e) { toast(e.message,'err-t'); }
   renderFiltroMes(true); renderFiltroEmpresa(); calcStats(); renderTabla();
 }
 
-async function guardarRegistrosDB() {
-  await fetch('/api/datos/transporte', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({periodo:'registros', datos:{registros}})
-  });
+// Contenido del viaje sin depender del orden de los campos (la base los devuelve en otro orden)
+function claveViaje(r) { return JSON.stringify(Object.entries(r).sort()); }
+
+function puedeEditar() {
+  if (!cargado) toast('Los datos no están cargados. Recargá la página.','err-t');
+  return cargado;
 }
 
-async function guardarTarifasDB() {
-  await fetch('/api/datos/transporte', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({periodo:'tarifas', datos:{tarifas, zonas, choferes}})
+// Guarda un período completo. Si falla, vuelve la memoria a lo último guardado y lanza un error con el mensaje
+// para mostrar. "rev" cambia en cada guardado: si otra persona guardó antes, el servidor responde 409 y no pisa nada.
+function guardarPeriodo(periodo, datos) {
+  var tanda = tandaGuardado;
+  var contenido = JSON.parse(JSON.stringify(datos));
+  var tarea = colaGuardado.then(async function(){
+    if (tanda !== tandaGuardado) throw new Error('No se guardó. Volvé a intentar.');
+    if (!cargado) throw new Error('Los datos no están cargados. Recargá la página.');
+    var revBase = guardadoOk[periodo] ? (JSON.parse(guardadoOk[periodo]).rev || '') : '';
+    contenido.rev = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    var status = 0;
+    try {
+      var res = await fetch('/api/datos/transporte', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({periodo: periodo, datos: contenido, revBase: revBase})
+      });
+      status = res.status;
+    } catch(e) {}
+    if (status === 200) { guardadoOk[periodo] = JSON.stringify(contenido); return; }
+
+    tandaGuardado++;
+    var viajeEnEdicion = editIdx!==null ? claveViaje(registroOriginal) : null;
+    var mensaje = 'No se pudo guardar. Revisá la conexión y volvé a intentar.';
+    if (status === 409) {
+      mensaje = 'Otra persona guardó cambios recién. Ya los actualicé: revisá y volvé a guardar.';
+      try { await leerDB(); }
+      catch(e) { cargado = false; mensaje = 'Otra persona guardó cambios recién. Recargá la página para verlos.'; }
+    }
+    if (status !== 409 || !cargado) aplicarGuardado();
+    // Los índices en edición pueden haber cambiado
+    if (viajeEnEdicion !== null) {
+      editIdx = registros.findIndex(function(r){ return claveViaje(r)===viajeEnEdicion; });
+      if (editIdx < 0) { cerrarModal(); mensaje = 'Otra persona modificó o eliminó este viaje. Ya actualicé la lista: revisalo.'; }
+    }
+    if (status === 409) {
+      if (editRdfIdx!==null) limpiarFormRdf();
+      if (editChoferIdx!==null) cancelarEditarChofer();
+      if (editZonaIdx!==null) cancelarEditarZona();
+    }
+    renderTodo();
+    throw new Error(mensaje);
   });
+  colaGuardado = tarea.catch(function(){});
+  return tarea;
 }
 
-async function guardarRdfDB() {
-  await fetch('/api/datos/transporte', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({periodo:'rdf', datos:{valores: rdfValues}})
-  });
-}
+function guardarRegistrosDB() { return guardarPeriodo('registros', {registros: registros}); }
+function guardarTarifasDB()   { return guardarPeriodo('tarifas', {tarifas: tarifas, zonas: zonas, choferes: choferes}); }
+function guardarRdfDB()       { return guardarPeriodo('rdf', {valores: rdfValues}); }
 
 function getRdfMes(mes) {
   return rdfValues.find(function(r){ return r.mes === mes; }) || null;
@@ -921,26 +982,26 @@ async function toggleConciliado(gi){
   var r=registros[gi];
   if(!r) return;
   r.conciliado=!r.conciliado;
-  try{ await guardarRegistrosDB(); }catch(e){ toast('Error al guardar','err-t'); r.conciliado=!r.conciliado; return; }
+  try{ await guardarRegistrosDB(); }catch(e){ toast(e.message,'err-t'); return; }
   renderTabla();
 }
 
 // ── MODAL VIAJE ───────────────────────────────────────────────────────────────
 
 function abrirModal(idx) {
+  if(!puedeEditar()) return;
   editIdx=(idx!==undefined)?idx:null;
   document.getElementById('modal-titulo').textContent=editIdx!==null?'Editar viaje':'Nuevo viaje';
   var r=editIdx!==null?registros[editIdx]:{};
+  registroOriginal=editIdx!==null?JSON.parse(JSON.stringify(r)):null;
 
   document.getElementById('f-fecha').value=r.fecha||'';
   document.getElementById('f-envase-inp').value=r.envase||'no';
   document.getElementById('f-origen').value=r.origen||'';
   document.getElementById('f-destino').value=r.destino||'';
   document.getElementById('f-chofer-inp').value=r.chofer||'';
-  document.getElementById('f-valor').value=r.valor||'';
   document.getElementById('f-descuento').value=r.descuento||'';
   document.getElementById('f-obs').value=r.obs||'';
-  document.getElementById('f-valor-hint').textContent='';
 
   setFactura('f-fact1-punto','f-fact1-nro',r.factura1||'');
   setFactura('f-rem1-punto','f-rem1-nro',r.remito1||'');
@@ -956,15 +1017,16 @@ function abrirModal(idx) {
   setTimeout(function(){ document.getElementById('f-fecha').focus(); },50);
 }
 
-function cerrarModal(){ document.getElementById('modal').classList.remove('open'); editIdx=null; }
+function cerrarModal(){ document.getElementById('modal').classList.remove('open'); editIdx=null; registroOriginal=null; }
 
+var guardandoViaje=false;
 async function guardar() {
+  if(guardandoViaje) return; // evita cargar dos veces el viaje con doble clic
   var fecha=document.getElementById('f-fecha').value;
   var chofer=document.getElementById('f-chofer-inp').value;
   var origen=document.getElementById('f-origen').value;
   var destino=document.getElementById('f-destino').value;
   var envase=document.getElementById('f-envase-inp').value;
-  var valor=parseFloat(document.getElementById('f-valor').value)||0;
   var descuento=parseFloat(document.getElementById('f-descuento').value)||0;
   var obs=document.getElementById('f-obs').value.trim();
   var factura1=getFactura('f-fact1-punto','f-fact1-nro');
@@ -978,22 +1040,27 @@ async function guardar() {
   if(!fact1nro){ toast('Ingresá el número de factura.','err-t'); return; }
   if(!rem1nro){  toast('Ingresá el número de remito.','err-t');  return; }
 
+  var original=editIdx!==null?registroOriginal:null;
+  var valor=valorViaje({fecha,chofer,origen,destino},original);
+  var faltaTarifa=!valor && CHOFER_EMPRESA[chofer]!=='Transporte Laurenzano'; // Laurenzano vale 0: lo abona otro
   var reg={fecha,factura1,remito1,factura2,remito2,origen,destino,chofer,valor,envase,descuento,obs,
     cargadoPor:userData.nombre||userData.username, cargadoEn:new Date().toISOString()};
 
-  if(editIdx!==null){
-    reg.cargadoPor=registros[editIdx].cargadoPor||reg.cargadoPor;
-    reg.cargadoEn=registros[editIdx].cargadoEn||reg.cargadoEn;
+  if(original){
+    reg.cargadoPor=original.cargadoPor||reg.cargadoPor;
+    reg.cargadoEn=original.cargadoEn||reg.cargadoEn;
     reg.modificadoPor=userData.nombre||userData.username;
     reg.modificadoEn=new Date().toISOString();
-    registros[editIdx]=reg;
+    registros[editIdx]=Object.assign({},registros[editIdx],reg); // conserva lo que no está en el formulario (conciliado)
   } else { registros.push(reg); }
 
+  guardandoViaje=true;
   try {
     await guardarRegistrosDB();
-    toast(editIdx!==null?'Viaje actualizado.':'Viaje guardado.','ok-t');
-    cerrarModal(); calcStats(); renderFiltroMes(); renderTabla();
-  } catch(e){ toast('Error al guardar.','err-t'); }
+    toast((original?'Viaje actualizado.':'Viaje guardado.')+(faltaTarifa?' Sin valor: falta la tarifa de '+fmtMes(fecha.slice(0,7))+'.':''),'ok-t');
+    cerrarModal(); calcStats(); renderFiltroMes(); renderFiltroEmpresa(); renderTabla();
+  } catch(e){ toast(e.message,'err-t'); }
+  guardandoViaje=false;
 }
 
 function editar(idx){ abrirModal(idx); }
@@ -1002,12 +1069,13 @@ async function eliminar(idx){
   if(!confirm('¿Eliminar este viaje?')) return;
   registros.splice(idx,1);
   try{ await guardarRegistrosDB(); toast('Viaje eliminado.','ok-t'); calcStats(); renderFiltroMes(); renderTabla(); }
-  catch(e){ toast('Error al eliminar.','err-t'); }
+  catch(e){ toast(e.message,'err-t'); }
 }
 
 // ── MODAL RDF ─────────────────────────────────────────────────────────────────
 
 function abrirModalRdf(){
+  if(!puedeEditar()) return;
   editRdfIdx=null; limpiarFormRdf(); renderRdf();
   document.getElementById('modal-rdf').classList.add('open');
 }
@@ -1054,14 +1122,14 @@ async function guardarRdf(){
     await guardarRdfDB();
     toast('RDF guardado.','ok-t');
     limpiarFormRdf(); renderRdf(); renderTabla();
-  } catch(e){ toast('Error al guardar.','err-t'); }
+  } catch(e){ toast(e.message,'err-t'); }
 }
 
 async function eliminarRdf(idx){
   if(!confirm('¿Eliminar este valor RDF?')) return;
   rdfValues.splice(idx,1);
   try{ await guardarRdfDB(); toast('Eliminado.','ok-t'); renderRdf(); renderTabla(); }
-  catch(e){ toast('Error.','err-t'); }
+  catch(e){ toast(e.message,'err-t'); }
 }
 
 function getValorRdfOrigen(rdfMes, origen){
@@ -1133,6 +1201,7 @@ function switchTab(tab){
 }
 
 function abrirModalTarifas(){
+  if(!puedeEditar()) return;
   switchTab('nueva');
   renderEmpresasSelect();
   renderZonasSelect();
@@ -1216,7 +1285,7 @@ async function guardarPrecio(){
     document.getElementById('tf-zona-preview').style.display='none';
     renderCargadosMes();
     calcStats(); renderTabla();
-  } catch(e){ toast('Error al guardar.','err-t'); }
+  } catch(e){ toast(e.message,'err-t'); }
 }
 
 function renderCargadosMes(){
@@ -1270,7 +1339,7 @@ async function eliminarTarifa(idx){
   if(!confirm('¿Eliminar esta tarifa?')) return;
   tarifas.splice(idx,1);
   try{ await guardarTarifasDB(); toast('Tarifa eliminada.','ok-t'); renderTarifas(); }
-  catch(e){ toast('Error al eliminar.','err-t'); }
+  catch(e){ toast(e.message,'err-t'); }
 }
 
 function renderTarifas(){
@@ -1321,7 +1390,7 @@ async function eliminarGrupoTarifas(indices){
   // Eliminar de mayor a menor para no desplazar índices
   indices.slice().sort(function(a,b){return b-a;}).forEach(function(i){ tarifas.splice(i,1); });
   try{ await guardarTarifasDB(); toast('Tarifas eliminadas.','ok-t'); renderTarifas(); }
-  catch(e){ toast('Error al eliminar.','err-t'); }
+  catch(e){ toast(e.message,'err-t'); }
 }
 
 function fmtMes(mes){
@@ -1378,7 +1447,7 @@ function renderChoferesList(){
   }).join('');
 }
 
-function guardarChofer(){
+async function guardarChofer(){
   var nombre  = (document.getElementById('chofer-nombre').value||'').trim();
   var empresa = document.getElementById('chofer-empresa').value;
   if(!nombre){ toast('Ingresá el nombre del chofer.','err-t'); return; }
@@ -1391,7 +1460,7 @@ function guardarChofer(){
     else { choferes.push({nombre,empresa}); }
   }
   buildChoferMap();
-  guardarTarifasDB();
+  try{ await guardarTarifasDB(); }catch(e){ toast(e.message,'err-t'); return; }
   toast((editChoferIdx!==null?'Chofer actualizado':'Chofer agregado')+': '+nombre,'ok-t');
   cancelarEditarChofer();
   renderChoferesList();
@@ -1421,7 +1490,7 @@ async function eliminarChofer(idx){
   choferes.splice(idx,1);
   buildChoferMap();
   try{ await guardarTarifasDB(); toast('Chofer eliminado.','ok-t'); renderChoferesList(); }
-  catch(e){ toast('Error al eliminar.','err-t'); }
+  catch(e){ toast(e.message,'err-t'); }
 }
 
 // ── ZONAS ──
@@ -1435,7 +1504,7 @@ function renderCheckboxesZona(){
   }).join('');
 }
 
-function guardarZona(){
+async function guardarZona(){
   var nombre=document.getElementById('zona-nombre').value.trim();
   if(!nombre){ toast('Ingresá un nombre para la zona.','err-t'); return; }
   var checks=document.getElementById('zona-origenes-check').querySelectorAll('input[type=checkbox]:checked');
@@ -1443,7 +1512,7 @@ function guardarZona(){
   if(!origenes.length){ toast('Seleccioná al menos un origen.','err-t'); return; }
   var z={nombre,origenes};
   if(editZonaIdx!==null){ zonas[editZonaIdx]=z; } else { zonas.push(z); }
-  guardarTarifasDB();
+  try{ await guardarTarifasDB(); }catch(e){ toast(e.message,'err-t'); return; }
   toast((editZonaIdx!==null?'Zona actualizada':'Zona creada')+': '+nombre,'ok-t');
   cancelarEditarZona();
   renderZonasList();
@@ -1466,10 +1535,10 @@ function cancelarEditarZona(){
   renderCheckboxesZona();
 }
 
-function eliminarZona(idx){
+async function eliminarZona(idx){
   if(!confirm('¿Eliminar la zona "'+zonas[idx].nombre+'"?')) return;
   zonas.splice(idx,1);
-  guardarTarifasDB();
+  try{ await guardarTarifasDB(); }catch(e){ toast(e.message,'err-t'); return; }
   toast('Zona eliminada.','ok-t');
   renderZonasList();
   renderZonasBtns();
@@ -1510,17 +1579,11 @@ function filtrarChofer(q) {
 function seleccionarChofer(nombre) {
   document.getElementById('f-chofer-inp').value = nombre;
   document.getElementById('chofer-drop').style.display = 'none';
-  autocompletarValor();
 }
 
 function cerrarDropChofer() {
   setTimeout(function(){ document.getElementById('chofer-drop').style.display='none'; }, 150);
 }
-
-// Listeners para autocompletado
-['f-origen','f-destino'].forEach(function(id){
-  document.getElementById(id).addEventListener('change', autocompletarValor);
-});
 
 cargar();
 </script>

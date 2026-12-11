@@ -367,14 +367,17 @@ app.post('/api/login', async (req, res) => {
 // Guardar datos de un período
 app.post('/api/datos/:modulo', async (req, res) => {
   const { modulo } = req.params;
-  const { periodo, datos } = req.body;
+  // revBase (opcional): datos.rev que tenía quien guarda. Si ya cambió, otro guardó antes: 409 y no se pisa.
+  const { periodo, datos, revBase } = req.body;
   if (!periodo || !datos) return res.status(400).json({ error: 'Faltan datos' });
   try {
-    await pool.query(`
+    const result = await pool.query(`
       INSERT INTO datos_modulos (modulo, periodo, datos, updated_at)
       VALUES ($1, $2, $3, NOW())
       ON CONFLICT (modulo, periodo) DO UPDATE SET datos=$3, updated_at=NOW()
-    `, [modulo, periodo, JSON.stringify(datos)]);
+      WHERE $4::text IS NULL OR COALESCE(datos_modulos.datos->>'rev','') = $4::text
+    `, [modulo, periodo, JSON.stringify(datos), revBase === undefined ? null : revBase]);
+    if (!result.rowCount) return res.status(409).json({ error: 'Otra persona guardó cambios' });
     res.json({ ok: true });
   } catch (err) {
     console.error(err);
